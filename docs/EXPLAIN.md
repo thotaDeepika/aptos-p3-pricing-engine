@@ -131,6 +131,21 @@
 
 ---
 
+## M9 — Golden Carts + Hypothesis Property Tests
+*Commit: (this commit)*
+
+1. **14 golden cases cover all 7 rule types** — Each `GoldenCase` fixes a cart, a rule set, and an expected `total_discount_minor` / `total_minor`. Types exercised: PERCENT_OFF, FIXED_OFF, BUY_X_GET_Y, BUNDLE, ORDER_THRESHOLD (met and not-met), NTH_VISIT (match and no-match), ONCE_PER_30_DAYS, exclusivity group, stackable combination, multiline LRM, and the Aptos spec case. Any regression in optimizer, pricer, or rule parsing will break a named, human-readable case.
+
+2. **Exact LRM allocation tested at the cent level** — `TestGoldenLRM::test_multiline_exact_lrm_allocation` asserts that a 300-minor discount on lines [3200, 800] allocates exactly [240, 60] — 75%/25% proportional, no remainder to distribute. `test_lrm_odd_discount_last_line_gets_remainder` asserts that a 1-minor discount on three equal lines allocates [0, 0, 1]: LRM gives the single leftover penny to the line with the largest fractional remainder, which is the last line when remainders tie.
+
+3. **Hypothesis invariants over random carts (300 examples)** — `test_quote_invariants` generates random carts (1–5 lines, 1–3 rules) and asserts: `total_minor == subtotal_minor - total_discount_minor`, `sum(la.discount_minor) == total_discount_minor` (LRM lossless), `all(la.final_minor >= 0)`, and `total_discount_minor <= subtotal_minor`. These four invariants hold for every quote the engine produces, not just the golden fixtures.
+
+4. **B&B ≥ greedy confirmed at scale** — `test_bb_at_least_as_good_as_greedy` runs both modes on 300 random carts and asserts `bb_saving >= greedy_saving`. This is a property of the optimizer's correctness guarantee, not a spot check. Any B&B pruning regression that returns a suboptimal result will be caught here.
+
+5. **Promotion trace sum == total discount** — `test_promotion_traces_saving_sum` asserts that summing `saving_minor` across all `PromotionTrace` entries in a quote equals `total_discount_minor`. This validates that `price_cart()` neither double-counts nor under-counts any applied promotion in the audit trail.
+
+---
+
 ## M8 — FastAPI + Docker
 *Commit: (this commit)*
 
