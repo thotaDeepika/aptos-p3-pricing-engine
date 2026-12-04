@@ -83,3 +83,18 @@
    | 7. Multi-line | 1100 | 1400 | 1400 |
 
 5. **Node budget and per-unit vs per-group** — `_node_budget` parameter added to `branch_and_bound()`. With `_node_budget=1`, B&B immediately hits the limit and returns `optimal=False`. Per-unit design (one candidate per PERCENT_OFF per unit) is kept: it allows the optimizer to apply a rule to a subset of units (e.g., stackable on some units), which a per-group design would lose. The 30-unit × 500-rule max candidate count is 15,000, all reachable in a few milliseconds for typical (non-adversarial) carts.
+
+---
+
+## M5 — Quote Generation: LRM Spread, Audit Trace, Refund
+*Commit: (this commit)*
+
+1. **`price_cart()` as the public entry point** — Takes `Cart`, `units`, `OptimizationResult` and returns a `Quote`. Separates optimizer concerns (which promotions to apply) from pricing concerns (how much each line pays). The optimizer stays pure; the pricer is the only place that calls `lrm_spread()`.
+
+2. **LRM invariant is enforced by construction** — `discounts = lrm_spread(total_discount, line_values)` guarantees `sum(discounts) == total_discount` exactly. Each `LineAllocation` stores `original_minor`, `discount_minor`, and `final_minor = original - discount`. The sum-equals-total invariant is tested directly.
+
+3. **ORDER_THRESHOLD saving recomputed in pricer** — `OptimizationResult` holds the total saving but not per-candidate OT breakdowns. `price_cart()` recomputes `_ot_saving(cand, post_item_subtotal)` using the same post-item subtotal formula as the optimizer, ensuring the per-promotion trace figures are consistent with the total.
+
+4. **Order-level promotion traces attribute to all lines** — Candidates with `unit_mask=0` (ORDER_THRESHOLD, NTH_VISIT, order-level ONCE_PER_30_DAYS) don't reference specific units. Their trace attributes to all line IDs in cart order, so downstream callers can display promotion breakdowns per line without special-casing.
+
+5. **Refund = sum of `final_minor` for returned lines** — Each line's `final_minor` is the amount the customer actually paid for it (after their proportional LRM share of the discount). Returning a line refunds exactly `final_minor`, making partial returns consistent: returning all lines refunds `total_minor` exactly (tested).
