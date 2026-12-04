@@ -113,3 +113,18 @@
 4. **Two indexes on `redemption_claims`** — `(customer_id, rule_id, status)` covers the M7 active-claim lookup (find RESERVED/REDEEMED claims for a given customer+rule). `(expires_at)` covers the background expiry sweep. Both are non-unique; the uniqueness constraint (at most one RESERVED/REDEEMED claim per customer+rule) will be enforced in application logic (advisory lock in M7).
 
 5. **`alembic/env.py` reads `DATABASE_URL` from environment** — `os.getenv("DATABASE_URL")` overrides `alembic.ini` so the same migration files work in development (`.env`), CI, and production without editing the ini file. The ini file keeps the default URL as documentation, not truth.
+
+---
+
+## M7 — 30-Day Claims + Concurrency
+*Commit: (this commit)*
+
+1. **Four-status claim lifecycle** — `RESERVED → REDEEMED | RELEASED | EXPIRED`. A RESERVED claim is an optimistic hold created at pricing time; it expires after TTL (default 15 min). REDEEMED means the order was committed and the 30-day slot is consumed. RELEASED means the payment failed or re-optimization dropped the rule (slot available again). EXPIRED means the TTL passed without commit.
+
+2. **30-day window check in `has_active_claim()`** — Blocks if there is a RESERVED or REDEEMED claim with `reserved_at > now() - 30 days`. Uses a single indexed query on `(customer_id, rule_id, status)`. RELEASED and EXPIRED claims are excluded, so an abandoned cart (RELEASED) or expired hold doesn't count against the customer.
+
+3. **Advisory lock prevents double-booking** — `commit_price_cart()` acquires `pg_advisory_xact_lock(hash(customer_id || rule_id))` before `has_active_claim()` + INSERT. The lock is transaction-scoped (released on commit/rollback), so no explicit unlock is needed. On SQLite (tests), the advisory lock is a no-op.
+
+4. **Sorted lock acquisition prevents deadlock** — ONCE_PER_30_DAYS rules are sorted by `rule_id` before acquiring locks. If two requests for the same customer want rules [R001, R002], they always acquire R001 first. This eliminates the classic A→B / B→A deadlock scenario.
+
+5. **Re-optimization on blocked claim** — If a claim fails (already redeemed), `commit_price_cart()` releases any reservations from the current round, adds the blocked rule to `ineligible_promo_ids`, and re-runs the B&B optimizer. This loop terminates because each iteration removes at least one rule from the available set. Tested: second request for same customer drops ONCE_PER_30_DAYS and falls back to PERCENT_OFF.
