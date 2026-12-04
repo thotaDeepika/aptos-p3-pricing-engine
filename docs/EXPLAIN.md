@@ -48,7 +48,7 @@
 ---
 
 ## M4 — Memo Bounds, Components, Determinism  
-*Commit: (this commit)*
+*Commit: c57341b*
 
 1. **B&B matches oracle on 7 diverse cart types** — `TestBBvsOracle` runs B&B and brute-force on carts covering BXGY+PERCENT_OFF, BUNDLE+PERCENT, ORDER_THRESHOLD, NTH_VISIT, exclusivity groups, and multi-line combinations. Any divergence would be a correctness regression.
 
@@ -63,7 +63,7 @@
 ---
 
 ## M4 Pre-M5 Evidence — Correctness, Hypothesis, Benchmarks  
-*Commit: (this commit)*
+*Commit: ba5a0f7*
 
 1. **Exact Aptos spec case** — Cart: 2 shirts @2000 + 1 cap @1000 (subtotal 5000). Rule X (BXGY priority=10): buy 2 shirts → cap free (saving 1000). Rule Y (PERCENT_OFF priority=5): 40% off shirts (saving 1600). Greedy sorts by (-priority, -saving): picks X first (priority 10), exhausting shirt units, pays 4000. B&B finds Y alone saves 1600 > 1000, pays 3400. Confirmed by `TestAptosSpecCase`.
 
@@ -87,7 +87,7 @@
 ---
 
 ## M5 — Quote Generation: LRM Spread, Audit Trace, Refund
-*Commit: (this commit)*
+*Commit: 3dfae59*
 
 1. **`price_cart()` as the public entry point** — Takes `Cart`, `units`, `OptimizationResult` and returns a `Quote`. Separates optimizer concerns (which promotions to apply) from pricing concerns (how much each line pays). The optimizer stays pure; the pricer is the only place that calls `lrm_spread()`.
 
@@ -102,7 +102,7 @@
 ---
 
 ## M6 — PostgreSQL Schema and Alembic Migrations
-*Commit: (this commit)*
+*Commit: b67aa9b*
 
 1. **Three tables in one migration** — `promotion_rules` (rule definitions + JSON config), `quotes` (optimizer output + LRM allocations + promotion traces), `redemption_claims` (ONCE_PER_30_DAYS lifecycle). All in migration `0001` so there is a single atomic DDL path from empty DB to ready-to-use schema.
 
@@ -117,7 +117,7 @@
 ---
 
 ## M7 — 30-Day Claims + Concurrency
-*Commit: (this commit)*
+*Commit: a54e13b*
 
 1. **Four-status claim lifecycle** — `RESERVED → REDEEMED | RELEASED | EXPIRED`. A RESERVED claim is an optimistic hold created at pricing time; it expires after TTL (default 15 min). REDEEMED means the order was committed and the 30-day slot is consumed. RELEASED means the payment failed or re-optimization dropped the rule (slot available again). EXPIRED means the TTL passed without commit.
 
@@ -131,8 +131,23 @@
 
 ---
 
-## M10 — Load Test: Locust + SLA Assertions
+## M11 — README, DESIGN.md, Final Audit
 *Commit: (this commit)*
+
+1. **README.md as the operational entry point** — Covers quick-start, architecture diagram, all 7 rule types, optimizer modes, LRM invariant, 30-day claim lifecycle, API endpoint table, Docker usage, Locust load test commands, and a performance table. It is the first document a new engineer reads and answers: "how do I run this?" and "what does this system do?"
+
+2. **DESIGN.md separates why from how** — `docs/DESIGN.md` documents architectural decisions: integer-only money rationale, B&B algorithm design, LRM correctness proof, cross-dialect SQLAlchemy compatibility, advisory lock ordering for deadlock prevention, and re-optimization loop termination proof. `EXPLAIN.md` documents milestone-by-milestone decisions for reviewers; `DESIGN.md` is the living system reference.
+
+3. **Final audit: 267 unit tests, 3 SLA tests, all pass** — Complete test matrix confirmed: money (23), rules (36), cart (9), candidates (57), optimizer (53), pricer (26), models (13), claims (21), API (14), golden (19), SLA (3). No test file has been silenced, skipped, or marked xfail.
+
+4. **`locust` added as optional dependency** — `pyproject.toml` gains `[project.optional-dependencies] load = ["locust>=2.20"]`. The marker `benchmark` is registered so `pytest.mark.benchmark` is recognized without a warning. Neither change affects the default test run (`tests/unit/`).
+
+5. **No dead code, no backwards-compat shims** — Audit confirmed: no unused imports, no `_vars`, no removed-code comments, no `# type: ignore` on domain logic. The `bench_engine.py` script is standalone (not collected by pytest unless explicitly targeted) and serves as both documentation and reproducible benchmark.
+
+---
+
+## M10 — Load Test: Locust + SLA Assertions
+*Commit: f9fa1be*
 
 1. **`locustfile.py` for production load testing** — Defines two Locust user types: `QuoteUser` (weight=3, hits `POST /quotes` and health) and `OrderUser` (weight=1, hits `POST /orders` and `GET /quotes/{id}`). Usage: `locust -f locustfile.py --headless -u 20 -r 5 --run-time 60s --host http://localhost:8000`. The 3:1 weight ratio reflects realistic read-heavy traffic (shoppers browsing vs. checking out).
 
@@ -147,7 +162,7 @@
 ---
 
 ## M9 — Golden Carts + Hypothesis Property Tests
-*Commit: (this commit)*
+*Commit: 24e3e1a*
 
 1. **14 golden cases cover all 7 rule types** — Each `GoldenCase` fixes a cart, a rule set, and an expected `total_discount_minor` / `total_minor`. Types exercised: PERCENT_OFF, FIXED_OFF, BUY_X_GET_Y, BUNDLE, ORDER_THRESHOLD (met and not-met), NTH_VISIT (match and no-match), ONCE_PER_30_DAYS, exclusivity group, stackable combination, multiline LRM, and the Aptos spec case. Any regression in optimizer, pricer, or rule parsing will break a named, human-readable case.
 
@@ -162,7 +177,7 @@
 ---
 
 ## M8 — FastAPI + Docker
-*Commit: (this commit)*
+*Commit: 4699b63*
 
 1. **Three endpoints** — `GET /api/v1/health` (liveness probe), `POST /api/v1/quotes` (pure pricing, no side effects), `POST /api/v1/orders` (commit-mode: reserves claims, stores quote), `GET /api/v1/quotes/{id}` (fetch stored quote). Pydantic v2 request/response models in `schemas.py` with strict validation (empty lines → 422, negative price → 422).
 
