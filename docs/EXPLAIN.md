@@ -98,3 +98,18 @@
 4. **Order-level promotion traces attribute to all lines** — Candidates with `unit_mask=0` (ORDER_THRESHOLD, NTH_VISIT, order-level ONCE_PER_30_DAYS) don't reference specific units. Their trace attributes to all line IDs in cart order, so downstream callers can display promotion breakdowns per line without special-casing.
 
 5. **Refund = sum of `final_minor` for returned lines** — Each line's `final_minor` is the amount the customer actually paid for it (after their proportional LRM share of the discount). Returning a line refunds exactly `final_minor`, making partial returns consistent: returning all lines refunds `total_minor` exactly (tested).
+
+---
+
+## M6 — PostgreSQL Schema and Alembic Migrations
+*Commit: (this commit)*
+
+1. **Three tables in one migration** — `promotion_rules` (rule definitions + JSON config), `quotes` (optimizer output + LRM allocations + promotion traces), `redemption_claims` (ONCE_PER_30_DAYS lifecycle). All in migration `0001` so there is a single atomic DDL path from empty DB to ready-to-use schema.
+
+2. **Rule config stored as JSON** — Rule-type-specific fields (`product_ids`, `percent`, `threshold_minor`, etc.) live in a `config` JSON column rather than 20+ nullable columns. This avoids a schema migration each time a rule type gains a new field. The domain-layer Pydantic models are the canonical type contract; the DB stores and retrieves the dict.
+
+3. **Python-side `default` + SQL `server_default`** — Timestamp columns declare both `default=_now` (Python function) for ORM inserts and `server_default=text("now()")` for raw SQL inserts (Alembic data migrations, seed scripts). The Python-side default makes ORM tests work against SQLite in-memory without needing PostgreSQL's `now()`.
+
+4. **Two indexes on `redemption_claims`** — `(customer_id, rule_id, status)` covers the M7 active-claim lookup (find RESERVED/REDEEMED claims for a given customer+rule). `(expires_at)` covers the background expiry sweep. Both are non-unique; the uniqueness constraint (at most one RESERVED/REDEEMED claim per customer+rule) will be enforced in application logic (advisory lock in M7).
+
+5. **`alembic/env.py` reads `DATABASE_URL` from environment** — `os.getenv("DATABASE_URL")` overrides `alembic.ini` so the same migration files work in development (`.env`), CI, and production without editing the ini file. The ini file keeps the default URL as documentation, not truth.
