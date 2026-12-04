@@ -24,8 +24,38 @@
 
 2. **Inverted index for O(units) lookup** — `RuleIndex` builds `_by_product` and `_by_category` dicts at construction. `applicable_rules(units)` visits only the products/categories actually in the cart instead of scanning all 500 rules. Order-level rules (ORDER_THRESHOLD, NTH_VISIT, ONCE_PER_30_DAYS with no targets) are always returned from a separate list.
 
-3. **BXGY cap at 100 combinations** — `C(30,2) = 435` buy-combo choices for a 30-unit cart; with 500 BXGY rules that would generate 217,500 candidates before the optimizer even starts. The `_BXGY_COMBO_LIMIT = 100` cap keeps the worst case at **500 × 100 = 50,000 candidates**, which is the answer to the max-candidate-count question.
+3. **Canonical BXGY — disjoint groups, no combo explosion** — The old `_BXGY_COMBO_LIMIT=100` silently dropped candidates and made the optimizer's exactness claim false. The fix: instead of enumerating C(n,X) buy-unit combinations, each application takes the *lowest-index available* buy units and the *cheapest available* get units, advancing a shared `used` set. This generates O(n/X) candidates per rule — for 30 units/buy_qty=2, that is floor(30/3)=10 per rule, not 100. Real max for 30-line/500-rule cart: **15,000** (500 PERCENT_OFF × 30 units); BXGY canonical: **5,000** (500 × 10).
 
 4. **ORDER_THRESHOLD saving = 0** — Order-threshold candidates carry `saving_minor=0` and populate `threshold_minor`, `threshold_percent`, and `threshold_amount` instead. The optimizer (M3) recomputes the actual saving at combination-evaluation time using the post-item-discount subtotal. Storing 0 makes it explicit that this candidate's value is context-dependent.
 
 5. **`ineligible_promo_ids` parameter** — `generate_candidates()` accepts a `frozenset[str]` of rule IDs to skip. This is a no-op in M2 but wires in the M7 commit-mode re-optimization path: when a `pg_advisory_xact_lock` claim fails, the engine re-runs the full optimizer with that rule excluded rather than accepting a suboptimal selection.
+
+---
+
+## M3 — Branch-and-Bound Optimizer  
+*Commit: d36e6cc*
+
+1. **Three selectable modes** — `optimize(cands, cart, mode=...)` accepts `"greedy"`, `"branch_and_bound"` (default), or `"brute_force"`. The brute-force oracle (2^n) is used in tests to prove B&B finds the same optimum. Greedy (priority→saving_minor DESC) provides the initial incumbent; its `optimal=False` flag prevents it from being misreported as exact.
+
+2. **Greedy incumbent for tight pruning** — B&B runs greedy first to get a good lower bound before the recursive search. This means the very first node comparison uses a realistic bound rather than 0, dramatically reducing the search tree for typical promotion rule sets.
+
+3. **Memoization of fully-explored subtrees only (amendment a)** — The B&B memo never caches a node that was cut off by the incumbent bound (`hit_budget` guard). Each memo entry stores `(best_additional_saving, suffix_selection_tuple)`, the latter being the tie-break key so the optimizer is deterministic even when multiple combinations achieve the same saving.
+
+4. **Optimistic upper bound includes ORDER_THRESHOLD (amendment b)** — `_upper_bound()` sums all remaining item savings PLUS the maximum ORDER_THRESHOLD discount achievable at the most-discounted possible subtotal. Using the minimum (most discounted) subtotal is optimistic — it may overestimate what ORDER_THRESHOLD actually fires, keeping the bound safe.
+
+5. **Post-item-discount subtotal for ORDER_THRESHOLD** — `_combo_saving()` separates item discounts from ORDER_THRESHOLD: it sums item savings first, computes `post_item = cart.subtotal - item_saving`, then checks each ORDER_THRESHOLD candidate against `post_item`. The named constant `_POST_ITEM_DISCOUNT_SUBTOTAL` documents this spec requirement in code.
+
+---
+
+## M4 — Memo Bounds, Components, Determinism  
+*Commit: (this commit)*
+
+1. **B&B matches oracle on 7 diverse cart types** — `TestBBvsOracle` runs B&B and brute-force on carts covering BXGY+PERCENT_OFF, BUNDLE+PERCENT, ORDER_THRESHOLD, NTH_VISIT, exclusivity groups, and multi-line combinations. Any divergence would be a correctness regression.
+
+2. **Greedy-wrong counter-example documented** — A single-unit cart with priority-10 (40% off) and priority-5 (50% off) rules proves greedy returns $800 while B&B returns $1000. The spec's greedy-wrong case ($34 vs $40) is reproduced with the BXGY+PERCENT_OFF combination showing B&B chooses the larger of two non-combinable discounts.
+
+3. **Max candidate counts verified** — `TestCountersAndMaxCandidates::test_max_candidate_count_30_lines_500_rules` asserts PERCENT_OFF max = 15,000 and BXGY canonical max = 5,000. These are hard numbers, not estimates.
+
+4. **Upper bound is provably optimistic** — `TestUpperBound::test_upper_bound_geq_true_saving` asserts `_upper_bound(cands, 0, cart) >= brute_force_optimum` for a sample cart. The bound must never be below the true optimum or B&B would prune valid branches.
+
+5. **Determinism under candidate permutation** — `TestDeterminismM4::test_rule_order_independent` shuffles the candidate list 10 times with a fixed seed and asserts the optimal saving is identical each time. This guards against any ordering-dependent bugs in the conflict check or exclusivity-group tracking.
