@@ -2,14 +2,11 @@
 from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
-from itertools import combinations as _combos
 
 from app.domain.cart import Cart, CartUnit
 from app.domain.money import cap_discount, percent_off
 from app.engine.compiler import CompiledRule
 from app.engine.index import RuleIndex
-
-_BXGY_COMBO_LIMIT = 100
 
 
 @dataclass(frozen=True)
@@ -84,6 +81,13 @@ def _gen_fixed_off(
 def _gen_bxgy(
     rule: CompiledRule, cart: Cart, units: tuple[CartUnit, ...]
 ) -> list[CandidateApplication]:
+    """
+    Generate canonical BXGY applications as k disjoint unit groups, not C(n, buy_qty)
+    combinations.  Each application takes the lowest-index available buy units
+    (interchangeable within price class) and the cheapest available get units
+    (tie → lowest index).  This avoids exponential blowup while preserving
+    optimality for identical/interchangeable units.
+    """
     buy_eligible = [
         i for i, u in enumerate(units)
         if u.product_id in rule.buy_product_ids or u.category_id in rule.buy_category_ids
@@ -96,22 +100,32 @@ def _gen_bxgy(
         return []
 
     result: list[CandidateApplication] = []
-    for buy_combo in _combos(buy_eligible, rule.buy_quantity):
-        buy_set = set(buy_combo)
-        # Get pool excludes units already committed as buy units.
-        remaining_get = [i for i in get_eligible if i not in buy_set]
-        if len(remaining_get) < rule.get_quantity:
-            continue
-        # Give customer the cheapest eligible get units for free.
-        chosen_get = sorted(remaining_get, key=lambda i: units[i].unit_price_minor)[
+    used: set[int] = set()
+
+    while True:
+        # Canonical: lowest available buy indices for this application.
+        available_buy = [i for i in buy_eligible if i not in used]
+        if len(available_buy) < rule.buy_quantity:
+            break
+        buy_units = available_buy[: rule.buy_quantity]
+        buy_set = set(buy_units)
+
+        # Cheapest available get units; must not overlap with committed buy units.
+        available_get = [i for i in get_eligible if i not in used and i not in buy_set]
+        if len(available_get) < rule.get_quantity:
+            break
+
+        chosen_get = sorted(available_get, key=lambda i: (units[i].unit_price_minor, i))[
             : rule.get_quantity
         ]
         saving = sum(units[i].unit_price_minor for i in chosen_get)
-        buy_mask = sum(1 << i for i in buy_combo)
+        buy_mask = sum(1 << i for i in buy_units)
         get_mask = sum(1 << i for i in chosen_get)
         result.append(_candidate(rule, buy_mask | get_mask, saving))
-        if len(result) >= _BXGY_COMBO_LIMIT:
-            break
+
+        used.update(buy_units)
+        used.update(chosen_get)
+
     return result
 
 

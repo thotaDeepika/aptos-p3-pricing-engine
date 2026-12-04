@@ -1,13 +1,15 @@
 """
 M2 tests: compiler, inverted index, and all 7 candidate generators.
-Max-candidate answer: 50,000 (500 BUY_X_GET_Y rules × 100 combos each).
+Max-candidate answer: 15,000 (500 PERCENT_OFF rules × 30 matching units each).
+BXGY canonical: 500 × floor(30/3) = 5,000 (disjoint groups, no combinatorial explosion).
 """
 import pytest
+from itertools import combinations as _all_combos
+
 from app.domain.cart import Cart, CartLine
 from app.domain.rules import parse_rule
 from app.engine.candidates import (
     CandidateApplication,
-    _BXGY_COMBO_LIMIT,
     candidate_count_report,
     generate_candidates,
 )
@@ -259,8 +261,9 @@ class TestBuyXGetY:
         assert len(cands) >= 1
         assert all(c.saving_minor == 2000 for c in cands)
 
-    def test_capped_at_bxgy_limit(self):
-        # 30 units, buy_qty=2 → C(30,2)=435 combos, capped at _BXGY_COMBO_LIMIT
+    def test_canonical_disjoint_groups(self):
+        # 30 identical units, buy_qty=2, get_qty=1 → 3 units per application
+        # floor(30/3) = 10 canonical disjoint groups (not C(30,2)=435 combinations)
         lines = [_line(f"L{i}", "PROD", 1, 1000) for i in range(30)]
         cart = _cart(*lines)
         cands = _gen(cart, {
@@ -268,7 +271,12 @@ class TestBuyXGetY:
             "buy_product_ids": ["PROD"], "buy_quantity": 2,
             "get_product_ids": ["PROD"], "get_quantity": 1,
         })
-        assert len(cands) == _BXGY_COMBO_LIMIT
+        assert len(cands) == 10
+        # All masks must be pairwise disjoint
+        seen_mask = 0
+        for c in cands:
+            assert seen_mask & c.unit_mask == 0
+            seen_mask |= c.unit_mask
 
     def test_unit_mask_includes_buy_and_get(self):
         cart = _cart(
@@ -449,19 +457,144 @@ class TestIneligibleFilter:
         assert cands == []
 
 
+# ── brute-force oracle (for compression correctness proofs) ──────────────────
+
+def _brute_force_best(cands: list[CandidateApplication]) -> int:
+    """
+    O(2^n) exact optimum: max total saving over all subsets with no unit-mask
+    overlap.  n must be <= 20.  Checks only unit-mask conflicts; excludes
+    stackability/exclusivity so it is usable as a pure mask-based oracle.
+    """
+    n = len(cands)
+    assert n <= 20, "too many candidates for brute force"
+    best = 0
+    for bits in range(1 << n):
+        combo_mask = 0
+        total = 0
+        ok = True
+        for i in range(n):
+            if bits >> i & 1:
+                c = cands[i]
+                if combo_mask & c.unit_mask:
+                    ok = False
+                    break
+                combo_mask |= c.unit_mask
+                total += c.saving_minor
+        if ok and total > best:
+            best = total
+    return best
+
+
+# ── canonical compression correctness ────────────────────────────────────────
+
+class TestCanonicalCompression:
+    def test_bxgy_disjoint_groups_no_overlap(self):
+        """6 units, buy_qty=2, get_qty=1 → 2 canonical groups, masks disjoint."""
+        lines = [_line(f"L{i}", "SHIRT", 1, 1000) for i in range(6)]
+        cart = _cart(*lines)
+        cands = _gen(cart, {
+            "type": "BUY_X_GET_Y",
+            "buy_product_ids": ["SHIRT"], "buy_quantity": 2,
+            "get_product_ids": ["SHIRT"], "get_quantity": 1,
+        })
+        assert len(cands) == 2
+        assert cands[0].unit_mask & cands[1].unit_mask == 0
+
+    def test_canonical_equal_to_all_combinations_single_application(self):
+        """
+        When only 1 application fits (3 shirts, buy_qty=2, get_qty=1):
+        canonical (1 candidate) and all C(3,2)=3 single-application combinations
+        give the same brute-force optimum (1000).
+        All combinations share the same 3 units → only 1 can be chosen.
+        """
+        lines = [_line(f"L{i}", "SHIRT", 1, 1000) for i in range(3)]
+        cart = _cart(*lines)
+        units = cart.expand_units()
+
+        canonical = _gen(cart, {
+            "type": "BUY_X_GET_Y",
+            "buy_product_ids": ["SHIRT"], "buy_quantity": 2,
+            "get_product_ids": ["SHIRT"], "get_quantity": 1,
+        })
+        assert len(canonical) == 1
+
+        # All C(3,2) = 3 combinations share the same set of 3 units → all mask=0b111.
+        all_combo: list[CandidateApplication] = []
+        pool = list(range(3))
+        for buy_tup in _all_combos(pool, 2):
+            buy_set = set(buy_tup)
+            rem = sorted(i for i in pool if i not in buy_set)
+            mask = sum(1 << i for i in buy_tup) | (1 << rem[0])
+            all_combo.append(CandidateApplication(
+                rule_id="R000", rule_type="BUY_X_GET_Y",
+                unit_mask=mask, saving_minor=1000,
+                group=None, priority=0, stackable=False,
+                threshold_minor=0, threshold_percent=None, threshold_amount=None,
+            ))
+
+        assert _brute_force_best(canonical) == _brute_force_best(all_combo) == 1000
+
+    def test_canonical_with_competing_rule(self):
+        """
+        BXGY (canonical) + PERCENT_OFF on same product: canonical doesn't block
+        the optimizer from combining them optimally.
+        4 shirts @1000; BXGY buy_qty=2 get_qty=1; PERCENT_OFF 20%.
+        Canonical BXGY uses units 0,1,2 → unit 3 available for PERCENT_OFF.
+        Optimal: 1000 (BXGY) + 200 (PERCENT_OFF unit 3) = 1200.
+        """
+        lines = [_line(f"L{i}", "SHIRT", 1, 1000) for i in range(4)]
+        cart = _cart(*lines)
+
+        cands = _gen(
+            cart,
+            {"type": "BUY_X_GET_Y",
+             "buy_product_ids": ["SHIRT"], "buy_quantity": 2,
+             "get_product_ids": ["SHIRT"], "get_quantity": 1},
+            {"type": "PERCENT_OFF", "product_ids": ["SHIRT"], "percent": 20},
+        )
+
+        bxgy = [c for c in cands if c.rule_type == "BUY_X_GET_Y"]
+        pct = [c for c in cands if c.rule_type == "PERCENT_OFF"]
+
+        # Canonical: 1 BXGY application (buy[0,1] get[2]) → mask = 0b0111
+        assert len(bxgy) == 1
+        assert bxgy[0].unit_mask == 0b0111
+        # 4 PERCENT_OFF candidates, one per shirt; unit 3 (mask=0b1000) is free
+        assert any(c.unit_mask == 0b1000 for c in pct)
+        assert _brute_force_best(cands) == 1000 + 200  # 1200
+
+
 # ── max candidate count ───────────────────────────────────────────────────────
 
 class TestMaxCandidateCount:
-    def test_50000_candidates(self):
+    def test_percent_off_15000_max(self):
         """
-        Worst-case: 500 BUY_X_GET_Y rules, 30 units (1 per line), all same product.
-        buy_quantity=2 → C(30,2)=435 combos per rule, capped at _BXGY_COMBO_LIMIT=100.
-        Max total = 500 × 100 = 50,000.
+        Canonical max: 500 PERCENT_OFF rules × 30 matching units = 15,000.
+        BXGY canonical is lower: 500 × floor(30/3) = 5,000.
         """
         lines = [_line(f"L{i}", "PROD", 1, 1000) for i in range(30)]
         cart = _cart(*lines)
         units = cart.expand_units()
-        assert len(units) == 30
+
+        rules = [
+            compile_rule(parse_rule({
+                "rule_id": f"R{i:03}", "priority": 0,
+                "type": "PERCENT_OFF",
+                "product_ids": ["PROD"], "percent": 10,
+            }))
+            for i in range(500)
+        ]
+        cands = generate_candidates(cart, units, RuleIndex(rules))
+        assert len(cands) == 500 * 30  # 15,000
+
+    def test_bxgy_canonical_5000_max(self):
+        """
+        500 BXGY rules, 30 units (buy_qty=2, get_qty=1):
+        floor(30/3)=10 disjoint groups per rule → 500 × 10 = 5,000.
+        """
+        lines = [_line(f"L{i}", "PROD", 1, 1000) for i in range(30)]
+        cart = _cart(*lines)
+        units = cart.expand_units()
 
         rules = [
             compile_rule(parse_rule({
@@ -472,10 +605,8 @@ class TestMaxCandidateCount:
             }))
             for i in range(500)
         ]
-        idx = RuleIndex(rules)
-        cands = generate_candidates(cart, units, idx)
-
-        assert len(cands) == 500 * _BXGY_COMBO_LIMIT  # 50,000
+        cands = generate_candidates(cart, units, RuleIndex(rules))
+        assert len(cands) == 500 * 10  # 5,000
 
     def test_candidate_count_report(self):
         lines = [_line(f"L{i}", "PROD", 1, 1000) for i in range(30)]
@@ -491,5 +622,6 @@ class TestMaxCandidateCount:
             for i in range(10)
         ]
         report = candidate_count_report(cart, units, rules)
-        assert report["BUY_X_GET_Y"] == 10 * _BXGY_COMBO_LIMIT
+        # 10 rules × floor(30/3)=10 canonical groups each = 100
+        assert report["BUY_X_GET_Y"] == 10 * 10
         assert report["TOTAL"] == report["BUY_X_GET_Y"]
