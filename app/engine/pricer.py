@@ -42,6 +42,7 @@ class Quote:
     total_minor: int
     lines: tuple[LineAllocation, ...]
     promotions: tuple[PromotionTrace, ...]
+    optimal: bool = True
 
 
 def _ot_saving(cand: CandidateApplication, post_item_subtotal: int) -> int:
@@ -134,6 +135,7 @@ def price_cart(
         total_minor=cart.subtotal_minor - total_discount,
         lines=lines,
         promotions=tuple(promotions),
+        optimal=result.optimal,
     )
 
 

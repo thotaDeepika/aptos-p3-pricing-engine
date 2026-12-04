@@ -128,3 +128,18 @@
 4. **Sorted lock acquisition prevents deadlock** — ONCE_PER_30_DAYS rules are sorted by `rule_id` before acquiring locks. If two requests for the same customer want rules [R001, R002], they always acquire R001 first. This eliminates the classic A→B / B→A deadlock scenario.
 
 5. **Re-optimization on blocked claim** — If a claim fails (already redeemed), `commit_price_cart()` releases any reservations from the current round, adds the blocked rule to `ineligible_promo_ids`, and re-runs the B&B optimizer. This loop terminates because each iteration removes at least one rule from the available set. Tested: second request for same customer drops ONCE_PER_30_DAYS and falls back to PERCENT_OFF.
+
+---
+
+## M8 — FastAPI + Docker
+*Commit: (this commit)*
+
+1. **Three endpoints** — `GET /api/v1/health` (liveness probe), `POST /api/v1/quotes` (pure pricing, no side effects), `POST /api/v1/orders` (commit-mode: reserves claims, stores quote), `GET /api/v1/quotes/{id}` (fetch stored quote). Pydantic v2 request/response models in `schemas.py` with strict validation (empty lines → 422, negative price → 422).
+
+2. **Dependency injection for testability** — `get_active_rules` and `get_db` are FastAPI dependencies injected via `Depends()`. Tests override both using `app.dependency_overrides` without touching the real PostgreSQL engine. This pattern lets all 14 API tests run against SQLite in-memory.
+
+3. **Lazy engine creation prevents test-time PostgreSQL import error** — `app/db/session.py` defers `create_engine()` to first use (`_get_engine()` singleton). The bare `postgresql://` URL scheme is normalised to `postgresql+psycopg2://` to prevent SQLAlchemy 2.1+ from defaulting to the psycopg v3 driver (which is not installed).
+
+4. **SQLite StaticPool for API tests** — SQLite in-memory databases are per-connection. FastAPI runs sync endpoint handlers in a thread pool via anyio, so each thread would get a fresh empty database. `StaticPool` forces all sessions to share one underlying connection, ensuring the tables created by `create_all` are visible to route handlers.
+
+5. **Multi-worker Dockerfile** — `CMD uvicorn app.main:app --workers ${API_WORKERS:-2}` reads worker count from environment (amendment c). `docker-compose.yml` runs `migrate` service (runs `alembic upgrade head`) as a one-shot before `api`, using `service_completed_successfully` condition to prevent the API starting before migrations finish.
