@@ -132,7 +132,7 @@
 ---
 
 ## M11 — README, DESIGN.md, Final Audit
-*Commit: (this commit)*
+*Commit: 304b93d*
 
 1. **README.md as the operational entry point** — Covers quick-start, architecture diagram, all 7 rule types, optimizer modes, LRM invariant, 30-day claim lifecycle, API endpoint table, Docker usage, Locust load test commands, and a performance table. It is the first document a new engineer reads and answers: "how do I run this?" and "what does this system do?"
 
