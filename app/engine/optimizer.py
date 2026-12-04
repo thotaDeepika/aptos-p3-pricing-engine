@@ -21,8 +21,13 @@ Truncated: if the caller sets truncated=True in the input (future use), or
 if branch-and-bound hits the node budget, optimal is set to False.
 """
 from __future__ import annotations
+import sys
 from dataclasses import dataclass, field
 from typing import Sequence
+
+# B&B recursion depth = O(n candidates). Default 1000 is too shallow for
+# the 15,000-candidate adversarial case; raise it conservatively.
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 25_000))
 
 from app.domain.cart import Cart
 from app.domain.money import percent_off, cap_discount
@@ -30,6 +35,39 @@ from app.engine.candidates import CandidateApplication
 
 # Safety valve: abort B&B if we explore more than this many nodes.
 _BB_NODE_BUDGET = 500_000
+
+
+def conflict_components(candidates: list[CandidateApplication]) -> tuple[int, int]:
+    """
+    Return (num_components, largest_component_size) using union-find over
+    pairwise conflicts.  Isolated (conflict-free) candidates each form their
+    own component of size 1.
+    """
+    n = len(candidates)
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x: int, y: int) -> None:
+        parent[find(x)] = find(y)
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            if _conflicts(candidates[i], candidates[j]):
+                union(i, j)
+
+    roots: dict[int, int] = {}
+    for i in range(n):
+        r = find(i)
+        roots[r] = roots.get(r, 0) + 1
+
+    if not roots:
+        return 0, 0
+    return len(roots), max(roots.values())
 
 # Named constant for the threshold check (spec requirement: post-item-discount subtotal)
 _POST_ITEM_DISCOUNT_SUBTOTAL = "post_item_discount_subtotal"
@@ -213,6 +251,8 @@ def brute_force(
 def branch_and_bound(
     candidates: list[CandidateApplication],
     cart: Cart,
+    *,
+    _node_budget: int = _BB_NODE_BUDGET,
 ) -> OptimizationResult:
     """
     Exact optimizer with:
@@ -237,6 +277,25 @@ def branch_and_bound(
     ordered = sorted(candidates, key=lambda c: -c.saving_minor)
     n = len(ordered)
 
+    # Precompute suffix sums for O(1) item upper-bound in pruning check.
+    # suffix_item_sum[i] = sum of saving_minor for non-OT candidates at [i..n-1].
+    suffix_item_sum: list[int] = [0] * (n + 1)
+    # Separate list of ORDER_THRESHOLD candidates with their indices for OT UB.
+    ot_in_ordered: list[CandidateApplication] = [
+        c for c in ordered if c.rule_type == "ORDER_THRESHOLD"
+    ]
+    for i in range(n - 1, -1, -1):
+        add = ordered[i].saving_minor if ordered[i].rule_type != "ORDER_THRESHOLD" else 0
+        suffix_item_sum[i] = suffix_item_sum[i + 1] + add
+
+    def _fast_upper_bound(idx: int, item_saving: int) -> int:
+        item_bound = suffix_item_sum[idx]
+        post_item = max(0, cart.subtotal_minor - item_saving - item_bound)
+        threshold_bound = sum(
+            _threshold_saving(c, post_item) for c in ot_in_ordered if c.rule_type == "ORDER_THRESHOLD"
+        )
+        return item_bound + threshold_bound
+
     counters = {"nodes": 0, "pruned": 0, "memoized": 0}
     # memo: state_key → (best_saving_from_here, best_selection_tuple)
     memo: dict[tuple, tuple[int, tuple]] = {}
@@ -245,14 +304,19 @@ def branch_and_bound(
     def _state_key(
         idx: int,
         combo_mask: int,
+        non_stackable_mask: int,
         exclusivity: tuple[tuple[str, str], ...],
         item_saving_so_far: int,
     ) -> tuple:
-        return (idx, combo_mask, exclusivity, item_saving_so_far)
+        # non_stackable_mask = union of unit_masks of non-stackable candidates in
+        # current; two paths with the same combo_mask but different non-stackable
+        # coverage have different conflict behavior for future stackable candidates.
+        return (idx, combo_mask, non_stackable_mask, exclusivity, item_saving_so_far)
 
     def _solve(
         idx: int,
         combo_mask: int,
+        non_stackable_mask: int,
         item_saving: int,
         excl: dict[str, str],
         current: list[CandidateApplication],
@@ -260,7 +324,7 @@ def branch_and_bound(
         nonlocal best_saving, best_selected, hit_budget
 
         counters["nodes"] += 1
-        if counters["nodes"] > _BB_NODE_BUDGET:
+        if counters["nodes"] > _node_budget:
             hit_budget = True
             return
 
@@ -277,24 +341,40 @@ def branch_and_bound(
                 best_selected = tuple(current)
             return
 
-        # Pruning: upper bound from remaining candidates
-        remaining = ordered[idx:]
-        ub = item_saving + _upper_bound(remaining, item_saving, cart)
+        # Pruning: O(1) upper bound using precomputed suffix sums.
+        # Also add optimistic saving from already-selected ORDER_THRESHOLD candidates
+        # (computed at current post-item subtotal, before remaining item discounts
+        # reduce it — this is the safe/optimistic side).
+        already_ot_saving = sum(
+            _threshold_saving(c, cart.subtotal_minor - item_saving)
+            for c in current
+            if c.rule_type == "ORDER_THRESHOLD"
+        )
+        ub = item_saving + already_ot_saving + _fast_upper_bound(idx, item_saving)
         if ub <= best_saving:
             counters["pruned"] += 1
             return
 
-        # Memoization check (only on fully-explored subtrees)
-        state = _state_key(idx, combo_mask, tuple(sorted(excl.items())), item_saving)
-        if state in memo:
-            cached_delta, cached_sel = memo[state]
-            total_if_cached = item_saving + cached_delta
-            counters["memoized"] += 1
-            if total_if_cached > best_saving:
-                best_saving = total_if_cached
-                # Rebuild selection: current + cached suffix
-                best_selected = tuple(current) + cached_sel
-            return
+        # Memoization check (only on fully-explored subtrees).
+        # Skip memo if any ORDER_THRESHOLD candidate is already in current: OT
+        # savings are path-dependent (depend on TOTAL item_saving including prefix OTs)
+        # and cannot safely be shared across paths with different prefix OT selections.
+        # In practice OT candidates have saving_minor=0 and sort last, so this guard
+        # only triggers near the terminal where memo gain is minimal.
+        has_prefix_ot = any(c.rule_type == "ORDER_THRESHOLD" for c in current)
+        if not has_prefix_ot:
+            state = _state_key(idx, combo_mask, non_stackable_mask,
+                               tuple(sorted(excl.items())), item_saving)
+            if state in memo:
+                cached_delta, cached_sel = memo[state]
+                total_if_cached = item_saving + cached_delta
+                counters["memoized"] += 1
+                if total_if_cached > best_saving:
+                    best_saving = total_if_cached
+                    best_selected = tuple(current) + cached_sel
+                return
+        else:
+            state = None  # don't store/reuse memo for this node
 
         # Branch: include ordered[idx]
         cand = ordered[idx]
@@ -312,25 +392,28 @@ def branch_and_bound(
         saved_excl = dict(excl)
         saved_saving = item_saving
         pre_best = best_saving
-        pre_selected = best_selected
 
         if can_include:
             current.append(cand)
             new_combo_mask = combo_mask | cand.unit_mask
+            new_non_stackable_mask = (
+                non_stackable_mask | cand.unit_mask if not cand.stackable
+                else non_stackable_mask
+            )
             new_item_saving = item_saving + (cand.saving_minor if cand.rule_type != "ORDER_THRESHOLD" else 0)
             if cand.group is not None:
                 excl[cand.group] = cand.rule_id
-            _solve(idx + 1, new_combo_mask, new_item_saving, excl, current)
+            _solve(idx + 1, new_combo_mask, new_non_stackable_mask,
+                   new_item_saving, excl, current)
             current.pop()
             excl.clear()
             excl.update(saved_excl)
 
         # Branch: exclude ordered[idx]
-        _solve(idx + 1, combo_mask, item_saving, excl, current)
+        _solve(idx + 1, combo_mask, non_stackable_mask, item_saving, excl, current)
 
-        # Only memoize if we completed WITHOUT hitting budget
-        if not hit_budget:
-            # Delta = best achieved from this point minus item_saving on entry
+        # Only memoize if we completed WITHOUT hitting budget and no prefix OTs
+        if not hit_budget and state is not None:
             best_from_here = best_saving - saved_saving
             if best_saving > pre_best:
                 suffix = tuple(c for c in best_selected if c not in current)
@@ -339,7 +422,7 @@ def branch_and_bound(
                 suffix = ()
             memo[state] = (best_from_here, suffix)
 
-    _solve(0, 0, 0, {}, [])
+    _solve(0, 0, 0, 0, {}, [])
 
     return OptimizationResult(
         selected=best_selected,
@@ -358,6 +441,7 @@ def optimize(
     cart: Cart,
     *,
     mode: str = "branch_and_bound",
+    _node_budget: int = _BB_NODE_BUDGET,
 ) -> OptimizationResult:
     """
     mode: 'greedy' | 'branch_and_bound' | 'brute_force'
@@ -366,4 +450,4 @@ def optimize(
         return greedy(candidates, cart)
     if mode == "brute_force":
         return brute_force(candidates, cart)
-    return branch_and_bound(candidates, cart)
+    return branch_and_bound(candidates, cart, _node_budget=_node_budget)

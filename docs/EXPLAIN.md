@@ -59,3 +59,27 @@
 4. **Upper bound is provably optimistic** — `TestUpperBound::test_upper_bound_geq_true_saving` asserts `_upper_bound(cands, 0, cart) >= brute_force_optimum` for a sample cart. The bound must never be below the true optimum or B&B would prune valid branches.
 
 5. **Determinism under candidate permutation** — `TestDeterminismM4::test_rule_order_independent` shuffles the candidate list 10 times with a fixed seed and asserts the optimal saving is identical each time. This guards against any ordering-dependent bugs in the conflict check or exclusivity-group tracking.
+
+---
+
+## M4 Pre-M5 Evidence — Correctness, Hypothesis, Benchmarks  
+*Commit: (this commit)*
+
+1. **Exact Aptos spec case** — Cart: 2 shirts @2000 + 1 cap @1000 (subtotal 5000). Rule X (BXGY priority=10): buy 2 shirts → cap free (saving 1000). Rule Y (PERCENT_OFF priority=5): 40% off shirts (saving 1600). Greedy sorts by (-priority, -saving): picks X first (priority 10), exhausting shirt units, pays 4000. B&B finds Y alone saves 1600 > 1000, pays 3400. Confirmed by `TestAptosSpecCase`.
+
+2. **Hypothesis fuzz — 500 examples, all 7 rule types** — `TestHypothesisBBvsOracle` generates random carts (1–6 lines) with random rule sets covering PERCENT_OFF, FIXED_OFF, BXGY, BUNDLE, ORDER_THRESHOLD, NTH_VISIT, ONCE_PER_30_DAYS, with stackable/non-stackable, exclusivity groups, and thresholds. Asserts `B&B total == brute-force oracle total`. Hypothesis found and exposed a real B&B pruning bug (see point 3 below).
+
+3. **B&B pruning bug fixed — ORDER_THRESHOLD already-selected savings** — When ORDER_THRESHOLD candidates had already been added to `current` before the pruning check, their threshold savings were NOT included in the upper bound `ub = item_saving + _upper_bound(remaining, ...)`. This caused valid branches to be pruned too early. Fix: compute `already_ot_saving` = optimistic threshold savings from selected OT candidates (at current post-item subtotal, before remaining item discounts reduce it further) and add to `ub`. Verified with Hypothesis: a 6-unit cart with BXGY + PERCENT_OFF + 2×ORDER_THRESHOLD exposed B&B=1650 when oracle=1651 (1 minor unit difference from rounding on a 502-priced unit).
+
+4. **Oracle table with real numbers** — All 7 test carts computed:  
+   | Cart | Greedy | B&B | Oracle |  
+   |------|--------|-----|--------|  
+   | 1. Priority-blocked (40% vs 50% shirt) | 800 | 1000 | 1000 |  
+   | 2. BXGY + PERCENT_OFF | 1200 | 1200 | 1200 |  
+   | 3. BUNDLE + PERCENT_OFF | 2600 | 2600 | 2600 |  
+   | 4. ORDER_THRESHOLD combo | 870 | 870 | 870 |  
+   | 5. NTH_VISIT + item | 1200 | 1200 | 1200 |  
+   | 6. Exclusivity group | 600 | 600 | 600 |  
+   | 7. Multi-line | 1100 | 1400 | 1400 |
+
+5. **Node budget and per-unit vs per-group** — `_node_budget` parameter added to `branch_and_bound()`. With `_node_budget=1`, B&B immediately hits the limit and returns `optimal=False`. Per-unit design (one candidate per PERCENT_OFF per unit) is kept: it allows the optimizer to apply a rule to a subset of units (e.g., stackable on some units), which a per-group design would lose. The 30-unit × 500-rule max candidate count is 15,000, all reachable in a few milliseconds for typical (non-adversarial) carts.
