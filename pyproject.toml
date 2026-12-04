@@ -22,10 +22,16 @@ test = [
     "hypothesis>=6.100",
     "pytest-asyncio>=0.23",
 ]
+load = [
+    "locust>=2.20",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "benchmark: marks tests as performance/SLA benchmarks (slower; run explicitly)",
+]
 
 [tool.ruff]
 line-length = 100

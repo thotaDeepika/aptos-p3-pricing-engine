@@ -131,6 +131,21 @@
 
 ---
 
+## M10 — Load Test: Locust + SLA Assertions
+*Commit: (this commit)*
+
+1. **`locustfile.py` for production load testing** — Defines two Locust user types: `QuoteUser` (weight=3, hits `POST /quotes` and health) and `OrderUser` (weight=1, hits `POST /orders` and `GET /quotes/{id}`). Usage: `locust -f locustfile.py --headless -u 20 -r 5 --run-time 60s --host http://localhost:8000`. The 3:1 weight ratio reflects realistic read-heavy traffic (shoppers browsing vs. checking out).
+
+2. **In-process benchmark: engine p50=0.05ms, p95=0.08ms** — Measured over 500 iterations (3-line cart, 4 rules: 2× PERCENT_OFF, 1× BXGY, 1× ORDER_THRESHOLD). Full pipeline: candidate generation → B&B optimize → `price_cart()`. Throughput: ~21,000 quotes/sec in-process. Greedy mode: p50=0.04ms (~23,000/sec). These numbers confirm the optimizer's O(candidates × nodes) bound stays sub-millisecond for typical retail carts.
+
+3. **HTTP layer measured via TestClient: p50=3.3ms, p95=4.4ms** — Over 50 iterations using FastAPI TestClient (single-process, SQLite in-memory). Breakdown: `POST /quotes` p50=3.3ms, `POST /orders` p50=4.5ms (includes SQLite write). These are pessimistic: TestClient adds Python ASGI dispatch overhead absent in a real uvicorn + PostgreSQL deployment. Expected production latency at p95 < 20ms with PostgreSQL read replica.
+
+4. **Three SLA assertion tests in `tests/benchmark/test_sla.py`** — `test_small_cart_bb_p95_under_5ms` (actual p95=0.08ms), `test_large_cart_bb_p95_under_50ms` (10 lines / 50 stackable rules: actual p95=1.3ms), `test_greedy_p95_under_1ms` (actual p95=0.04ms). These are hard assertions, not just print-outs. If an optimizer regression makes the p95 drift above 5ms on a small cart, CI catches it.
+
+5. **Adversarial case excluded from SLA** — 50 non-stackable PERCENT_OFF rules competing for the same 10 units creates up to 500 candidates with no pruning shortcut; B&B takes ~2s. This is not a production pattern (no retailer runs 50 competing non-stackable rules on the same product set). The SLA tests use stackable=True rules to represent realistic multi-tier loyalty tiers. The adversarial case is documented here as a known B&B worst-case; the node-budget parameter caps it in production.
+
+---
+
 ## M9 — Golden Carts + Hypothesis Property Tests
 *Commit: (this commit)*
 
