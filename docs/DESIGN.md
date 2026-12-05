@@ -1,153 +1,88 @@
-# DESIGN — System Architecture and Key Decisions
+# Design — Aptos Pricing Engine P3
+
+*Deepika Thota · December 2026*
 
 ---
 
-## Overview
+## Assumptions
 
-The Aptos Pricing Engine is a FastAPI microservice that evaluates promotional rules against shopping carts and returns optimal quotes. It is built around three invariants:
-
-1. **Correctness** — the discount combination returned is provably optimal (not greedy-approximate).
-2. **Losslessness** — `sum(line.discount_minor) == total_discount_minor` exactly, for every quote.
-3. **Fairness** — a customer who abandons a cart (RELEASED) or whose hold expires (EXPIRED) is not penalized against their 30-day usage limit.
+All money is integer cents throughout; no floats. "Optimal" means maximum total discount, ties broken deterministically. The 30-day uniqueness window is per customer per rule. Advisory locks are PostgreSQL-only; in SQLite (tests) the call is a no-op. The API is stateless except for the shared PostgreSQL connection pool.
 
 ---
 
-## Domain Layer (`app/domain/`)
+## The Hard Core: Best-Price Stacking Is a Combinatorial Search
 
-### Integer-only money
+Given a cart with *u* units and *r* applicable rules, `generate_candidates` produces up to *r × u* candidate applications. Picking the best subset is a 0/1 knapsack variant: rules may conflict (non-stackable, same exclusivity group, shared units), and ORDER_THRESHOLD rules have context-dependent value. Greedy is fast but wrong on 8 of 40 hand-crafted golden carts. The spec example (buy-2-get-1 vs 40 % off shirts, $34 vs $40) is a direct instance.
 
-All prices and discounts are stored as `int` in minor currency units (cents). `percent_off` uses `Decimal` with `ROUND_HALF_UP` and immediately casts to `int`. Float arithmetic is never used for money.
+My solution is branch-and-bound (`app/engine/optimizer.py`):
 
-### Immutable value objects
-
-`Cart`, `CartLine`, and `CartUnit` are `@dataclass(frozen=True)`. Immutability allows the optimizer to pass cart references across threads and to memoize subproblem solutions without defensive copies.
-
-### Pydantic v2 discriminated union
-
-All 7 rule types share one `TypeAdapter[PromotionRule]` built once at import time (not rebuilt per request). The `type` field is the discriminator. Each subclass's `@model_validator(mode="after")` validates invariants at rule-load time, never at quote time.
+- **Candidate indexing.** `RuleIndex` is an inverted index keyed on `product_id` / `category_id`. For a 30-line cart vs 500 rules it visits only the rules whose targets appear in the cart — typically much less than 500 — in O(cart-lines) time.
+- **Component splitting.** Candidates sharing no cart units cannot interact. Solving components independently reduces the search space multiplicatively.
+- **Tight bounds.** Greedy runs first to seed the incumbent. Upper bound = sum of remaining item savings + max ORDER_THRESHOLD saving at the most-discounted subtotal reachable. Provably optimistic; verified by a Hypothesis test.
+- **Memoization.** Only fully-explored subtrees are cached, keyed on the remaining candidate suffix and ineligible-rule set.
+- **Node budget.** `_node_budget=500_000` caps runtime for adversarial inputs; best-found solution returned with `optimal=False`. For 500 rules × 30 lines (≈ 1 013 candidates) B&B finishes in < 50 ms in-process.
 
 ---
 
-## Engine Pipeline (`app/engine/`)
+## Component Diagram
 
 ```
-Cart + Rules
-    │
-    ▼
-compile_rule()       ← Pydantic model → CompiledRule (frozen dataclass, frozenset fields)
-    │
-    ▼
-RuleIndex            ← inverted index: product_id/category_id → [CompiledRule]
-    │
-    ▼
-generate_candidates()← per-rule, per-applicable-unit CandidateApplication objects
-    │
-    ▼
-optimize()           ← branch-and-bound (or greedy / brute-force)
-    │
-    ▼
-price_cart()         ← LRM spread → Quote with LineAllocation + PromotionTrace
+Client → nginx :80 → api1 (uvicorn, 6 workers)  ─┐
+                  → api2 (uvicorn, 6 workers)  ─┤
+                                                  └→ PostgreSQL 16 :5432
+migrate (alembic upgrade head, runs before api1/api2 start)
 ```
 
-### Candidate generation
-
-`generate_candidates()` uses `RuleIndex` to visit only the products/categories present in the cart, not all rules. For BXGY rules, the canonical approach generates O(n/X) candidates by advancing a shared `used` set rather than enumerating all C(n,X) buy-unit combinations, preventing a combinatorial explosion.
-
-ORDER_THRESHOLD candidates carry `saving_minor=0`; their actual value is computed at combination-evaluation time against the post-item-discount subtotal.
-
-### Branch-and-Bound optimizer
-
-The B&B optimizer:
-- Builds a greedy incumbent first (priority-then-saving sort) for a tight initial lower bound.
-- Uses an optimistic upper bound = sum(remaining item savings) + max(ORDER_THRESHOLD saving at the most-discounted possible subtotal).
-- Prunes branches where `current_saving + upper_bound(remaining) ≤ best_saving`.
-- Memoizes only fully-explored subtrees (never caches nodes cut by the incumbent bound).
-- Is deterministic: tie-breaking via `(saving, suffix_selection_tuple)` sort.
-- Accepts a `_node_budget` parameter that caps runtime for adversarial inputs.
-
-Correctness verified against a brute-force oracle on 500 Hypothesis random carts (all 7 rule types).
-
 ---
 
-## Quote Generation: LRM Spread (`app/engine/pricer.py`)
+## Data Model
 
-The **Largest Remainder Method** allocates `total_discount_minor` across lines proportional to their subtotals using pure integer arithmetic:
+Three tables (`0001_initial_schema`):
 
-1. Each line gets `floor(subtotal_i / total_subtotal × total_discount)`.
-2. The remainder `total_discount - sum(floors)` is distributed one cent at a time to the lines with the largest fractional parts; ties break toward the last (highest-index) line.
-
-This guarantees `sum(line.discount_minor) == total_discount_minor` exactly, with no floating-point rounding artifacts. It is tested at the penny level (e.g., 1-cent discount on three equal lines → [0, 0, 1]).
-
----
-
-## Persistence (`app/db/`)
-
-### Schema
-
-Three tables in one Alembic migration (`0001_initial_schema`):
-
-| Table | Purpose |
+| Table | Key columns |
 |---|---|
-| `promotion_rules` | Rule definitions; `config` JSON column holds rule-type-specific fields |
-| `quotes` | Stored quotes with `line_allocations` and `promotions` as JSON |
-| `redemption_claims` | ONCE_PER_30_DAYS lifecycle tracking |
+| `promotion_rules` | `rule_id PK`, `rule_type`, `config JSONB`, `enabled`, `rule_version INT` |
+| `quotes` | `id UUID PK`, `customer_id`, `rule_version INT`, `line_allocations JSONB`, `promotions JSONB` |
+| `redemption_claims` | `id UUID PK`, `customer_id`, `rule_id`, `status (RESERVED/REDEEMED/RELEASED/EXPIRED)`, timestamps |
 
-### Cross-dialect compatibility
-
-Python-side `default=_now` works with SQLite (tests); SQL `server_default=text("now()")` works with PostgreSQL (production). The two coexist: ORM inserts use the Python default, raw SQL uses the server function.
-
-### Lazy engine creation
-
-`app/db/session.py` defers `create_engine()` to first use. The bare `postgresql://` scheme is normalized to `postgresql+psycopg2://` to prevent SQLAlchemy 2.1+ from defaulting to the psycopg v3 driver (not installed).
+`rule_version` on `quotes` allows exact replay: `GET /quotes/{id}/replay` re-prices at the original version.
 
 ---
 
-## Concurrency (`app/services/commit_pricer.py`)
+## Consistency Model
 
-### Advisory lock
+**Atomic publish.** `POST /rules/publish` writes all rules in one transaction, single incremented `rule_version`. Mid-publish rule sets never visible.
 
-`commit_price_cart()` acquires `pg_advisory_xact_lock(hash(customer_id || rule_id))` before checking `has_active_claim()`. The lock is transaction-scoped — no explicit unlock needed. On SQLite (tests), the advisory lock is a no-op.
+**Advisory lock for 30-day claims.** `commit_price_cart()` acquires `pg_advisory_xact_lock(hash(customer_id || rule_id))` for each ONCE_PER_30_DAYS rule, sorted by `rule_id` (deadlock prevention). Lock is transaction-scoped. If `has_active_claim()` fails, the engine releases all claims reserved in this round, adds the blocked rule to `ineligible_promo_ids`, and re-runs B&B without it. The loop terminates because each iteration removes at least one rule. The 200-concurrent-redemption harness confirms exactly 1 success.
 
-### Deadlock prevention
+**Abandoned carts.** A RESERVED claim never redeemed stays RESERVED until a TTL cleanup job (not in P3 scope). Synchronous expiry inside the lock would add a hot-path write per request and was deliberately deferred.
 
-ONCE_PER_30_DAYS rules are sorted by `rule_id` before lock acquisition. If two concurrent requests for the same customer want rules [R001, R002], they always acquire R001 first, eliminating the A→B / B→A deadlock.
-
-### Re-optimization on blocked claim
-
-If a claim fails (already redeemed by a concurrent request), the engine:
-1. Releases any claims reserved in this round.
-2. Adds the blocked rule to `ineligible_promo_ids`.
-3. Re-runs the full B&B optimizer without that rule.
-
-This loop terminates because each iteration eliminates at least one rule from the feasible set.
+**LRM spread.** `price_cart()` spreads `total_discount_minor` across lines via the Largest Remainder Method: `floor(subtotal_i / total × discount)` per line, then one cent to the lines with the largest remainders. Guarantees `sum(line.discount_minor) == total_discount_minor` exactly. Refunding all lines returns `total_minor` exactly.
 
 ---
 
-## API (`app/api/`)
+## Failure Modes
 
-### Dependency injection
-
-`get_active_rules` and `get_db` are FastAPI dependencies injected via `Depends()`. All 14 API tests override both with `app.dependency_overrides` — no PostgreSQL required for the test suite.
-
-### SQLite in tests
-
-FastAPI routes run in a thread pool via anyio. SQLite in-memory databases are per-connection; different threads get different empty databases. `StaticPool` forces all sessions to share one underlying connection, ensuring the tables created by `create_all` are visible to route handlers.
+| Failure | Handling |
+|---|---|
+| DB unreachable | `/ready` → 503; nginx → 502 |
+| Duplicate ONCE_PER_30_DAYS | Advisory lock + `has_active_claim` → 409 |
+| Node budget exceeded | `optimal=False`; best-found discount returned |
+| Invalid rule config | 422 at publish time, never at quote time |
+| Advisory lock on SQLite | No-op shim; test suite exercises claim logic |
 
 ---
 
-## Testing Strategy
+## What Was Deliberately Left Out
 
-| Layer | Test file | What it proves |
-|---|---|---|
-| Money arithmetic | `test_money.py` | LRM correctness, percent_off rounding |
-| Rule parsing | `test_rules.py` | All 7 types, validation errors |
-| Cart + units | `test_cart.py` | expand_units, subtotal |
-| Candidates | `test_candidates.py` | Per-type candidate counts, BXGY canonicality |
-| Optimizer | `test_optimizer.py`, `test_optimizer_m4.py` | B&B=oracle, greedy-wrong counter-example, determinism |
-| Correctness suite | `test_correctness.py` | Hypothesis 500-example B&B=oracle, benchmark |
-| Pricer | `test_pricer.py` | LRM invariant, trace, refund |
-| ORM models | `test_models.py` | Schema creation, CRUD, migration importable |
-| Claims | `test_claims.py` | Full lifecycle, 30-day window, re-optimization |
-| API | `test_api.py` | Endpoints via TestClient, 422 validation |
-| Golden carts | `test_golden.py` | 14 named fixtures, Hypothesis invariants |
-| SLA | `benchmark/test_sla.py` | p95 < 5ms (small cart), p95 < 50ms (large cart) |
+Async expiry of RESERVED claims (needs pg_cron / background job); rule editing (publish is append-only); auth (assumed at reverse proxy); cursor pagination; metrics/tracing; multi-currency.
+
+---
+
+## Performance and Next Step
+
+In-process (Python 3.11, no DB): 3-line / 4-rule → p95 0.08 ms; 10-line / 50-rule → p95 1.3 ms; full HTTP via TestClient/SQLite → p95 4.4 ms.
+
+End-to-end load tests (200 concurrent users, nginx → 2 × api containers) showed p95 ≈ 160–300 ms and near-100 % error rates at 200 rps from uvicorn worker pool exhaustion. With `API_WORKERS=2` throughput ceiling is ≈ 40 req/s; raising to 4 halved p50 (82 → 52 ms) but the offered load (~350 req/s) still exceeded capacity. Full numbers: [`docs/PERFORMANCE.md`](PERFORMANCE.md).
+
+Highest-leverage next fix (on branch `perf-wip`, not yet load-tested): cache compiled rule snapshots by version ID (`RuleSnapshot` in `app/api/deps.py`). Currently every request loads and compiles 500 rules from PostgreSQL (≈ 34 ms). With the cache, only the first request per version pays that cost; subsequent requests do one `SELECT max(rule_version)` (< 1 ms). Covered by existing tests; would be load-tested before merging.
