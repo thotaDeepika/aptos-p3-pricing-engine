@@ -14,3 +14,8 @@ pgdata/
 .ruff_cache/
 htmlcov/
 .coverage
+# load-test artifacts
+locust_report*.html
+locust_stats*.csv
+locust_exceptions*.csv
+locust_failures*.csv
