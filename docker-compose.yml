@@ -4,7 +4,7 @@ x-api-common: &api-common
   build: .
   environment:
     DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/pricing
-    API_WORKERS: "1"
+    API_WORKERS: "2"
     DB_POOL_SIZE: "10"
     DB_MAX_OVERFLOW: "5"
     RESERVATION_TTL_SECONDS: "900"
