@@ -56,10 +56,11 @@ def commit_price_cart(
     acquisition order across concurrent requests, preventing deadlock.
     """
     ineligible: frozenset[str] = frozenset()
+    index = RuleIndex(rules)  # built once; ineligible filtering is in generate_candidates
 
     while True:
         cands = generate_candidates(
-            cart, units, RuleIndex(rules),
+            cart, units, index,
             ineligible_promo_ids=ineligible,
         )
         result = optimize(cands, cart)
