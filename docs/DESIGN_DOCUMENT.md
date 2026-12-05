@@ -49,7 +49,7 @@ Total discount D is distributed across N lines via the **Largest Remainder Metho
 
 ## 8. Deliberately Left Out
 
-**Auth** (assumed at reverse proxy), **tax/shipping** (downstream services), **production UI** (FastAPI Swagger at `/docs` is sufficient), **Redis rule cache** (per-process snapshot is correct for two replicas sharing one Postgres), **background claim sweeper** (lazy TTL on read is correct and simpler), **cursor-based pagination** (offset pagination sufficient for assessment scope).
+**Auth / API keys** — a cross-cutting concern handled at the reverse proxy; embedding it in the pricing engine would couple unrelated responsibilities. **Tax and shipping** — jurisdiction-specific computations that belong in a downstream service; including them here would require rate tables outside engine scope. **Redis rule cache** — the per-process `RuleSnapshot` is already free (no network hop); a Redis layer would add operational complexity with no latency benefit for two replicas sharing one Postgres. **Background claim expiry sweeper** — lazy TTL detection on read is correct and eliminates a stateful background process; expired rows are retained for audit. **Cursor-based pagination** — offset pagination is correct and predictable for catalogue sizes seen in this domain; keyset pagination on `rule_id` is a straightforward upgrade if needed.
 
 ## 9. Verification and Performance
 
