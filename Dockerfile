@@ -1,13 +1,17 @@
 FROM python:3.11-slim AS builder
 WORKDIR /app
+RUN pip install --upgrade pip setuptools wheel
 COPY pyproject.toml .
-RUN pip install --no-cache-dir -e ".[test]"
+COPY app/ app/
+RUN pip install --no-cache-dir .
 
 FROM python:3.11-slim
 WORKDIR /app
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
-COPY . .
+COPY app/ app/
+COPY alembic/ alembic/
+COPY alembic.ini .
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

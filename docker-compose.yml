@@ -3,7 +3,7 @@ version: "3.9"
 x-api-common: &api-common
   build: .
   environment:
-    DATABASE_URL: postgresql://postgres:postgres@db:5432/pricing
+    DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/pricing
     API_WORKERS: "1"
     DB_POOL_SIZE: "10"
     DB_MAX_OVERFLOW: "5"
@@ -40,7 +40,7 @@ services:
     build: .
     command: python -m alembic upgrade head
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/pricing
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/pricing
     depends_on:
       db:
         condition: service_healthy
@@ -63,7 +63,7 @@ services:
       api2:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/api/v1/health | grep ok"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/api/v1/health 2>/dev/null | grep -q ok || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
