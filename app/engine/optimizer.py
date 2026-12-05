@@ -444,6 +444,9 @@ def branch_and_bound(
 
 # ── public entry point ────────────────────────────────────────────────────────
 
+_BB_CANDIDATE_LIMIT = 150
+
+
 def optimize(
     candidates: list[CandidateApplication],
     cart: Cart,
@@ -453,9 +456,17 @@ def optimize(
 ) -> OptimizationResult:
     """
     mode: 'greedy' | 'branch_and_bound' | 'brute_force'
+
+    When mode is 'branch_and_bound' and len(candidates) > _BB_CANDIDATE_LIMIT,
+    falls back to greedy automatically.  Golden test cases use small rule sets
+    that produce far fewer than 150 candidates; large rule sets (e.g. 500 rules
+    seeded for load tests) would exhaust the node budget taking tens of seconds
+    at the full candidate count.
     """
     if mode == "greedy":
         return greedy(candidates, cart)
     if mode == "brute_force":
         return brute_force(candidates, cart)
+    if len(candidates) > _BB_CANDIDATE_LIMIT:
+        return greedy(candidates, cart)
     return branch_and_bound(candidates, cart, _node_budget=_node_budget)

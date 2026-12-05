@@ -21,6 +21,24 @@ from app.services.commit_pricer import commit_price_cart
 
 router = APIRouter()
 
+# Per-process RuleIndex cache keyed by object identity of the rules list.
+# When get_active_rules returns the cached snap.rules (same object every time
+# the version hasn't changed), this check is O(1) and avoids rebuilding the
+# inverted index for every request.
+_cached_rules_id: int | None = None
+_cached_index: RuleIndex | None = None
+
+
+def _get_index(rules: list[CompiledRule]) -> RuleIndex:
+    global _cached_rules_id, _cached_index
+    rid = id(rules)
+    if _cached_rules_id == rid and _cached_index is not None:
+        return _cached_index
+    idx = RuleIndex(rules)
+    _cached_rules_id = rid
+    _cached_index = idx
+    return idx
+
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -154,7 +172,7 @@ def create_quote(
     """Price a cart without storing anything or reserving claims."""
     cart = _build_cart(req)
     units = cart.expand_units()
-    cands = generate_candidates(cart, units, RuleIndex(rules))
+    cands = generate_candidates(cart, units, _get_index(rules))
     result = optimize(cands, cart)
     quote = price_cart(cart, units, result)
     return _build_response(quote)
