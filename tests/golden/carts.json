@@ -1,0 +1,2042 @@
+[
+  {
+    "id": "GW-01",
+    "description": "Aptos spec BXGY p10 saves 1000 vs PERCENT_OFF p5 saves 1600",
+    "greedy_wrong": true,
+    "greedy_saving": 1000,
+    "oracle_saving": 1600,
+    "total_minor": 3400,
+    "total_discount_minor": 1600,
+    "subtotal_minor": 5000,
+    "line_discounts": [
+      1280,
+      320
+    ],
+    "line_finals": [
+      2720,
+      680
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 800
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 800
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 2,
+        "unit_price_minor": 2000
+      },
+      {
+        "product_id": "CAP",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 10,
+        "buy_product_ids": [
+          "SHIRT"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "CAP"
+        ],
+        "get_quantity": 1
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 40
+      }
+    ]
+  },
+  {
+    "id": "GW-02",
+    "description": "Priority 10/20pct loses to priority 5/50pct on same item",
+    "greedy_wrong": true,
+    "greedy_saving": 200,
+    "oracle_saving": 500,
+    "total_minor": 500,
+    "total_discount_minor": 500,
+    "subtotal_minor": 1000,
+    "line_discounts": [
+      500
+    ],
+    "line_finals": [
+      500
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 10,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 20
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 50
+      }
+    ]
+  },
+  {
+    "id": "GW-03",
+    "description": "BXGY buy2get1 saves 2000 vs PERCENT_OFF 60pct saves 3600",
+    "greedy_wrong": true,
+    "greedy_saving": 2000,
+    "oracle_saving": 3600,
+    "total_minor": 2400,
+    "total_discount_minor": 3600,
+    "subtotal_minor": 6000,
+    "line_discounts": [
+      3600
+    ],
+    "line_finals": [
+      2400
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1200
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1200
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1200
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 3,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 8,
+        "buy_product_ids": [
+          "SHIRT"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "SHIRT"
+        ],
+        "get_quantity": 1
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 60
+      }
+    ]
+  },
+  {
+    "id": "GW-04",
+    "description": "BXGY free cushion 2000 vs FIXED_OFF sofa 8000",
+    "greedy_wrong": true,
+    "greedy_saving": 2000,
+    "oracle_saving": 8000,
+    "total_minor": 9000,
+    "total_discount_minor": 8000,
+    "subtotal_minor": 17000,
+    "line_discounts": [
+      7059,
+      941
+    ],
+    "line_finals": [
+      7941,
+      1059
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "FIXED_OFF",
+        "saving_minor": 8000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SOFA",
+        "category_id": "FURN",
+        "quantity": 1,
+        "unit_price_minor": 15000
+      },
+      {
+        "product_id": "CUSHION",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 9,
+        "buy_product_ids": [
+          "SOFA"
+        ],
+        "buy_quantity": 1,
+        "get_product_ids": [
+          "CUSHION"
+        ],
+        "get_quantity": 1
+      },
+      {
+        "type": "FIXED_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SOFA"
+        ],
+        "amount_minor": 8000
+      }
+    ]
+  },
+  {
+    "id": "GW-05",
+    "description": "BXGY free belt 1500 vs PERCENT_OFF 50pct jeans 3000",
+    "greedy_wrong": true,
+    "greedy_saving": 1500,
+    "oracle_saving": 3000,
+    "total_minor": 4500,
+    "total_discount_minor": 3000,
+    "subtotal_minor": 7500,
+    "line_discounts": [
+      2400,
+      600
+    ],
+    "line_finals": [
+      3600,
+      900
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1500
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "JEANS",
+        "category_id": "APP",
+        "quantity": 2,
+        "unit_price_minor": 3000
+      },
+      {
+        "product_id": "BELT",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 1500
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 10,
+        "buy_product_ids": [
+          "JEANS"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "BELT"
+        ],
+        "get_quantity": 1
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 4,
+        "product_ids": [
+          "JEANS"
+        ],
+        "percent": 50
+      }
+    ]
+  },
+  {
+    "id": "GW-06",
+    "description": "ORDER_THRESHOLD 40pct bypassed when PERCENT_OFF 30pct drops subtotal below threshold",
+    "greedy_wrong": true,
+    "greedy_saving": 1800,
+    "oracle_saving": 2400,
+    "total_minor": 3600,
+    "total_discount_minor": 2400,
+    "subtotal_minor": 6000,
+    "line_discounts": [
+      2400
+    ],
+    "line_finals": [
+      3600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 2400
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 6000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 8,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 30
+      },
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 5000,
+        "percent": 40
+      }
+    ]
+  },
+  {
+    "id": "GW-07",
+    "description": "Priority 10/15pct loses to priority 1/60pct on same dress",
+    "greedy_wrong": true,
+    "greedy_saving": 750,
+    "oracle_saving": 3000,
+    "total_minor": 2000,
+    "total_discount_minor": 3000,
+    "subtotal_minor": 5000,
+    "line_discounts": [
+      3000
+    ],
+    "line_finals": [
+      2000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 3000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "DRESS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 5000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 10,
+        "product_ids": [
+          "DRESS"
+        ],
+        "percent": 15
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 1,
+        "product_ids": [
+          "DRESS"
+        ],
+        "percent": 60
+      }
+    ]
+  },
+  {
+    "id": "GW-08",
+    "description": "BXGY free mouse 1000 vs PERCENT_OFF 40pct laptop 8000",
+    "greedy_wrong": true,
+    "greedy_saving": 1000,
+    "oracle_saving": 8000,
+    "total_minor": 13000,
+    "total_discount_minor": 8000,
+    "subtotal_minor": 21000,
+    "line_discounts": [
+      7619,
+      381
+    ],
+    "line_finals": [
+      12381,
+      619
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 8000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "LAPTOP",
+        "category_id": "TECH",
+        "quantity": 1,
+        "unit_price_minor": 20000
+      },
+      {
+        "product_id": "MOUSE",
+        "category_id": "TECH",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 7,
+        "buy_product_ids": [
+          "LAPTOP"
+        ],
+        "buy_quantity": 1,
+        "get_product_ids": [
+          "MOUSE"
+        ],
+        "get_quantity": 1
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 4,
+        "product_ids": [
+          "LAPTOP"
+        ],
+        "percent": 40
+      }
+    ]
+  },
+  {
+    "id": "GC-01",
+    "description": "PERCENT_OFF single unit 20pct",
+    "greedy_wrong": false,
+    "greedy_saving": 400,
+    "oracle_saving": 400,
+    "total_minor": 1600,
+    "total_discount_minor": 400,
+    "subtotal_minor": 2000,
+    "line_discounts": [
+      400
+    ],
+    "line_finals": [
+      1600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 400
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 20
+      }
+    ]
+  },
+  {
+    "id": "GC-02",
+    "description": "FIXED_OFF 500 on single item",
+    "greedy_wrong": false,
+    "greedy_saving": 500,
+    "oracle_saving": 500,
+    "total_minor": 2000,
+    "total_discount_minor": 500,
+    "subtotal_minor": 2500,
+    "line_discounts": [
+      500
+    ],
+    "line_finals": [
+      2000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "FIXED_OFF",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "HAT",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 2500
+      }
+    ],
+    "rules": [
+      {
+        "type": "FIXED_OFF",
+        "priority": 5,
+        "product_ids": [
+          "HAT"
+        ],
+        "amount_minor": 500
+      }
+    ]
+  },
+  {
+    "id": "GC-03",
+    "description": "BXGY buy2get1 single product",
+    "greedy_wrong": false,
+    "greedy_saving": 800,
+    "oracle_saving": 800,
+    "total_minor": 1600,
+    "total_discount_minor": 800,
+    "subtotal_minor": 2400,
+    "line_discounts": [
+      800
+    ],
+    "line_finals": [
+      1600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 800
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "MUG",
+        "category_id": "HOME",
+        "quantity": 3,
+        "unit_price_minor": 800
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 5,
+        "buy_product_ids": [
+          "MUG"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "MUG"
+        ],
+        "get_quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "GC-04",
+    "description": "BUNDLE two items fixed price saves 400",
+    "greedy_wrong": false,
+    "greedy_saving": 400,
+    "oracle_saving": 400,
+    "total_minor": 1600,
+    "total_discount_minor": 400,
+    "subtotal_minor": 2000,
+    "line_discounts": [
+      300,
+      100
+    ],
+    "line_finals": [
+      1200,
+      400
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUNDLE",
+        "saving_minor": 400
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "TEA",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 1500
+      },
+      {
+        "product_id": "BISCUIT",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 500
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUNDLE",
+        "priority": 5,
+        "items": [
+          {
+            "product_id": "TEA",
+            "quantity": 1
+          },
+          {
+            "product_id": "BISCUIT",
+            "quantity": 1
+          }
+        ],
+        "bundle_price_minor": 1600
+      }
+    ]
+  },
+  {
+    "id": "GC-05",
+    "description": "ORDER_THRESHOLD percent threshold met",
+    "greedy_wrong": false,
+    "greedy_saving": 600,
+    "oracle_saving": 600,
+    "total_minor": 5400,
+    "total_discount_minor": 600,
+    "subtotal_minor": 6000,
+    "line_discounts": [
+      600
+    ],
+    "line_finals": [
+      5400
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 600
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "JEANS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 6000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 5000,
+        "percent": 10
+      }
+    ]
+  },
+  {
+    "id": "GC-06",
+    "description": "ORDER_THRESHOLD not met subtotal below threshold",
+    "greedy_wrong": false,
+    "greedy_saving": 0,
+    "oracle_saving": 0,
+    "total_minor": 3000,
+    "total_discount_minor": 0,
+    "subtotal_minor": 3000,
+    "line_discounts": [
+      0
+    ],
+    "line_finals": [
+      3000
+    ],
+    "promotions": [],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "JEANS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 3000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 5000,
+        "percent": 10
+      }
+    ]
+  },
+  {
+    "id": "GC-07",
+    "description": "NTH_VISIT matches visit=3 nth=3 100pct off",
+    "greedy_wrong": false,
+    "greedy_saving": 500,
+    "oracle_saving": 500,
+    "total_minor": 0,
+    "total_discount_minor": 500,
+    "subtotal_minor": 500,
+    "line_discounts": [
+      500
+    ],
+    "line_finals": [
+      0
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "NTH_VISIT",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 3,
+    "lines": [
+      {
+        "product_id": "COFFEE",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 500
+      }
+    ],
+    "rules": [
+      {
+        "type": "NTH_VISIT",
+        "priority": 5,
+        "nth": 3,
+        "percent": 100
+      }
+    ]
+  },
+  {
+    "id": "GC-08",
+    "description": "NTH_VISIT no match visit=2 nth=3",
+    "greedy_wrong": false,
+    "greedy_saving": 0,
+    "oracle_saving": 0,
+    "total_minor": 500,
+    "total_discount_minor": 0,
+    "subtotal_minor": 500,
+    "line_discounts": [
+      0
+    ],
+    "line_finals": [
+      500
+    ],
+    "promotions": [],
+    "visit_count": 2,
+    "lines": [
+      {
+        "product_id": "COFFEE",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 500
+      }
+    ],
+    "rules": [
+      {
+        "type": "NTH_VISIT",
+        "priority": 5,
+        "nth": 3,
+        "percent": 100
+      }
+    ]
+  },
+  {
+    "id": "GC-09",
+    "description": "LRM exact spread 333/333/334 and refund 666",
+    "greedy_wrong": false,
+    "greedy_saving": 1000,
+    "oracle_saving": 1000,
+    "total_minor": 2000,
+    "total_discount_minor": 1000,
+    "subtotal_minor": 3000,
+    "line_discounts": [
+      333,
+      333,
+      334
+    ],
+    "line_finals": [
+      667,
+      667,
+      666
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 1000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "PROD",
+        "category_id": "CAT",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      },
+      {
+        "product_id": "PROD",
+        "category_id": "CAT",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      },
+      {
+        "product_id": "PROD",
+        "category_id": "CAT",
+        "quantity": 1,
+        "unit_price_minor": 1000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 2000,
+        "amount_minor": 1000
+      }
+    ]
+  },
+  {
+    "id": "GC-10",
+    "description": "ONCE_PER_30_DAYS order-level 20pct off",
+    "greedy_wrong": false,
+    "greedy_saving": 1000,
+    "oracle_saving": 1000,
+    "total_minor": 4000,
+    "total_discount_minor": 1000,
+    "subtotal_minor": 5000,
+    "line_discounts": [
+      1000
+    ],
+    "line_finals": [
+      4000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ONCE_PER_30_DAYS",
+        "saving_minor": 1000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHOES",
+        "category_id": "FOOT",
+        "quantity": 1,
+        "unit_price_minor": 5000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ONCE_PER_30_DAYS",
+        "priority": 5,
+        "percent": 20
+      }
+    ]
+  },
+  {
+    "id": "GC-11",
+    "description": "Exclusivity group picks 40pct over 20pct",
+    "greedy_wrong": false,
+    "greedy_saving": 4000,
+    "oracle_saving": 4000,
+    "total_minor": 6000,
+    "total_discount_minor": 4000,
+    "subtotal_minor": 10000,
+    "line_discounts": [
+      4000
+    ],
+    "line_finals": [
+      6000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 4000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "COAT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 10000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "COAT"
+        ],
+        "percent": 20,
+        "exclusivity_group": "COAT_PROMO"
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "COAT"
+        ],
+        "percent": 40,
+        "exclusivity_group": "COAT_PROMO"
+      }
+    ]
+  },
+  {
+    "id": "GC-12",
+    "description": "Stackable 10pct plus 500 fixed combine",
+    "greedy_wrong": false,
+    "greedy_saving": 1300,
+    "oracle_saving": 1300,
+    "total_minor": 6700,
+    "total_discount_minor": 1300,
+    "subtotal_minor": 8000,
+    "line_discounts": [
+      1300
+    ],
+    "line_finals": [
+      6700
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 800
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "FIXED_OFF",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "WATCH",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 8000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "WATCH"
+        ],
+        "percent": 10,
+        "stackable": true
+      },
+      {
+        "type": "FIXED_OFF",
+        "priority": 5,
+        "product_ids": [
+          "WATCH"
+        ],
+        "amount_minor": 500,
+        "stackable": true
+      }
+    ]
+  },
+  {
+    "id": "GC-13",
+    "description": "Zero discount no matching rules",
+    "greedy_wrong": false,
+    "greedy_saving": 0,
+    "oracle_saving": 0,
+    "total_minor": 2000,
+    "total_discount_minor": 0,
+    "subtotal_minor": 2000,
+    "line_discounts": [
+      0
+    ],
+    "line_finals": [
+      2000
+    ],
+    "promotions": [],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "PANTS"
+        ],
+        "percent": 20
+      }
+    ]
+  },
+  {
+    "id": "GC-14",
+    "description": "Multiline LRM sum invariant PERCENT_OFF category APP 15pct",
+    "greedy_wrong": false,
+    "greedy_saving": 900,
+    "oracle_saving": 900,
+    "total_minor": 5900,
+    "total_discount_minor": 900,
+    "subtotal_minor": 6800,
+    "line_discounts": [
+      397,
+      397,
+      106
+    ],
+    "line_finals": [
+      2603,
+      2603,
+      694
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 225
+      },
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 225
+      },
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 450
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 2,
+        "unit_price_minor": 1500
+      },
+      {
+        "product_id": "PANTS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 3000
+      },
+      {
+        "product_id": "BELT",
+        "category_id": "ACC",
+        "quantity": 1,
+        "unit_price_minor": 800
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "category_ids": [
+          "APP"
+        ],
+        "percent": 15
+      }
+    ]
+  },
+  {
+    "id": "GC-15",
+    "description": "BXGY buy3get1 on books",
+    "greedy_wrong": false,
+    "greedy_saving": 1200,
+    "oracle_saving": 1200,
+    "total_minor": 3600,
+    "total_discount_minor": 1200,
+    "subtotal_minor": 4800,
+    "line_discounts": [
+      1200
+    ],
+    "line_finals": [
+      3600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 1200
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "BOOK",
+        "category_id": "EDU",
+        "quantity": 4,
+        "unit_price_minor": 1200
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 5,
+        "buy_product_ids": [
+          "BOOK"
+        ],
+        "buy_quantity": 3,
+        "get_product_ids": [
+          "BOOK"
+        ],
+        "get_quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "GC-16",
+    "description": "BUNDLE three items",
+    "greedy_wrong": false,
+    "greedy_saving": 600,
+    "oracle_saving": 600,
+    "total_minor": 3200,
+    "total_discount_minor": 600,
+    "subtotal_minor": 3800,
+    "line_discounts": [
+      474,
+      79,
+      47
+    ],
+    "line_finals": [
+      2526,
+      421,
+      253
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUNDLE",
+        "saving_minor": 600
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "PAN",
+        "category_id": "KITCHEN",
+        "quantity": 1,
+        "unit_price_minor": 3000
+      },
+      {
+        "product_id": "LID",
+        "category_id": "KITCHEN",
+        "quantity": 1,
+        "unit_price_minor": 500
+      },
+      {
+        "product_id": "SPOON",
+        "category_id": "KITCHEN",
+        "quantity": 1,
+        "unit_price_minor": 300
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUNDLE",
+        "priority": 5,
+        "items": [
+          {
+            "product_id": "PAN",
+            "quantity": 1
+          },
+          {
+            "product_id": "LID",
+            "quantity": 1
+          },
+          {
+            "product_id": "SPOON",
+            "quantity": 1
+          }
+        ],
+        "bundle_price_minor": 3200
+      }
+    ]
+  },
+  {
+    "id": "GC-17",
+    "description": "ORDER_THRESHOLD fixed amount 2000 off large order",
+    "greedy_wrong": false,
+    "greedy_saving": 2000,
+    "oracle_saving": 2000,
+    "total_minor": 18000,
+    "total_discount_minor": 2000,
+    "subtotal_minor": 20000,
+    "line_discounts": [
+      2000
+    ],
+    "line_finals": [
+      18000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 2000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SOFA",
+        "category_id": "FURN",
+        "quantity": 1,
+        "unit_price_minor": 20000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 15000,
+        "amount_minor": 2000
+      }
+    ]
+  },
+  {
+    "id": "GC-18",
+    "description": "NTH_VISIT nth=5 visit=5 50pct off",
+    "greedy_wrong": false,
+    "greedy_saving": 750,
+    "oracle_saving": 750,
+    "total_minor": 750,
+    "total_discount_minor": 750,
+    "subtotal_minor": 1500,
+    "line_discounts": [
+      750
+    ],
+    "line_finals": [
+      750
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "NTH_VISIT",
+        "saving_minor": 750
+      }
+    ],
+    "visit_count": 5,
+    "lines": [
+      {
+        "product_id": "PIZZA",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 1500
+      }
+    ],
+    "rules": [
+      {
+        "type": "NTH_VISIT",
+        "priority": 5,
+        "nth": 5,
+        "percent": 50
+      }
+    ]
+  },
+  {
+    "id": "GC-19",
+    "description": "NTH_VISIT nth=5 visit=7 no match",
+    "greedy_wrong": false,
+    "greedy_saving": 0,
+    "oracle_saving": 0,
+    "total_minor": 1500,
+    "total_discount_minor": 0,
+    "subtotal_minor": 1500,
+    "line_discounts": [
+      0
+    ],
+    "line_finals": [
+      1500
+    ],
+    "promotions": [],
+    "visit_count": 7,
+    "lines": [
+      {
+        "product_id": "PIZZA",
+        "category_id": "FOOD",
+        "quantity": 1,
+        "unit_price_minor": 1500
+      }
+    ],
+    "rules": [
+      {
+        "type": "NTH_VISIT",
+        "priority": 5,
+        "nth": 5,
+        "percent": 50
+      }
+    ]
+  },
+  {
+    "id": "GC-20",
+    "description": "ONCE_PER_30_DAYS stackable with PERCENT_OFF",
+    "greedy_wrong": false,
+    "greedy_saving": 2000,
+    "oracle_saving": 2000,
+    "total_minor": 6000,
+    "total_discount_minor": 2000,
+    "subtotal_minor": 8000,
+    "line_discounts": [
+      2000
+    ],
+    "line_finals": [
+      6000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ONCE_PER_30_DAYS",
+        "saving_minor": 1200
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 800
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "HEADPHONES",
+        "category_id": "TECH",
+        "quantity": 1,
+        "unit_price_minor": 8000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ONCE_PER_30_DAYS",
+        "priority": 5,
+        "percent": 15,
+        "stackable": true
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 3,
+        "product_ids": [
+          "HEADPHONES"
+        ],
+        "percent": 10,
+        "stackable": true
+      }
+    ]
+  },
+  {
+    "id": "GC-21",
+    "description": "Exclusivity group 3 rules picks 60pct",
+    "greedy_wrong": false,
+    "greedy_saving": 3600,
+    "oracle_saving": 3600,
+    "total_minor": 2400,
+    "total_discount_minor": 3600,
+    "subtotal_minor": 6000,
+    "line_discounts": [
+      3600
+    ],
+    "line_finals": [
+      2400
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 3600
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "JACKET",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 6000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "JACKET"
+        ],
+        "percent": 20,
+        "exclusivity_group": "J"
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "JACKET"
+        ],
+        "percent": 60,
+        "exclusivity_group": "J"
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "JACKET"
+        ],
+        "percent": 40,
+        "exclusivity_group": "J"
+      }
+    ]
+  },
+  {
+    "id": "GC-22",
+    "description": "Stackable PERCENT_OFF and FIXED_OFF different products",
+    "greedy_wrong": false,
+    "greedy_saving": 1400,
+    "oracle_saving": 1400,
+    "total_minor": 5600,
+    "total_discount_minor": 1400,
+    "subtotal_minor": 7000,
+    "line_discounts": [
+      400,
+      1000
+    ],
+    "line_finals": [
+      1600,
+      4000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 400
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "FIXED_OFF",
+        "saving_minor": 1000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      },
+      {
+        "product_id": "SHOES",
+        "category_id": "FOOT",
+        "quantity": 1,
+        "unit_price_minor": 5000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 20,
+        "stackable": true
+      },
+      {
+        "type": "FIXED_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHOES"
+        ],
+        "amount_minor": 1000,
+        "stackable": true
+      }
+    ]
+  },
+  {
+    "id": "GC-23",
+    "description": "BXGY category match buy 2 SHIRT get 1 PANTS free",
+    "greedy_wrong": false,
+    "greedy_saving": 2000,
+    "oracle_saving": 2000,
+    "total_minor": 3000,
+    "total_discount_minor": 2000,
+    "subtotal_minor": 5000,
+    "line_discounts": [
+      1200,
+      800
+    ],
+    "line_finals": [
+      1800,
+      1200
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 2000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 2,
+        "unit_price_minor": 1500
+      },
+      {
+        "product_id": "PANTS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 5,
+        "buy_product_ids": [
+          "SHIRT"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "PANTS"
+        ],
+        "get_quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "GC-24",
+    "description": "ORDER_THRESHOLD 15pct off large TV order",
+    "greedy_wrong": false,
+    "greedy_saving": 7500,
+    "oracle_saving": 7500,
+    "total_minor": 42500,
+    "total_discount_minor": 7500,
+    "subtotal_minor": 50000,
+    "line_discounts": [
+      7500
+    ],
+    "line_finals": [
+      42500
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 7500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "TV",
+        "category_id": "ELEC",
+        "quantity": 1,
+        "unit_price_minor": 50000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 5,
+        "threshold_minor": 40000,
+        "percent": 15
+      }
+    ]
+  },
+  {
+    "id": "GC-25",
+    "description": "ONCE_PER_30_DAYS 25pct off tablet",
+    "greedy_wrong": false,
+    "greedy_saving": 3750,
+    "oracle_saving": 3750,
+    "total_minor": 11250,
+    "total_discount_minor": 3750,
+    "subtotal_minor": 15000,
+    "line_discounts": [
+      3750
+    ],
+    "line_finals": [
+      11250
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "ONCE_PER_30_DAYS",
+        "saving_minor": 3750
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "TABLET",
+        "category_id": "TECH",
+        "quantity": 1,
+        "unit_price_minor": 15000
+      }
+    ],
+    "rules": [
+      {
+        "type": "ONCE_PER_30_DAYS",
+        "priority": 5,
+        "percent": 25
+      }
+    ]
+  },
+  {
+    "id": "GC-26",
+    "description": "Two non-stackable PERCENT_OFF picks higher saving 35pct",
+    "greedy_wrong": false,
+    "greedy_saving": 1400,
+    "oracle_saving": 1400,
+    "total_minor": 2600,
+    "total_discount_minor": 1400,
+    "subtotal_minor": 4000,
+    "line_discounts": [
+      1400
+    ],
+    "line_finals": [
+      2600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 1400
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "COAT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 4000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "COAT"
+        ],
+        "percent": 20
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "COAT"
+        ],
+        "percent": 35
+      }
+    ]
+  },
+  {
+    "id": "GC-27",
+    "description": "BXGY two applications buy2get1 on 6 shoes",
+    "greedy_wrong": false,
+    "greedy_saving": 4000,
+    "oracle_saving": 4000,
+    "total_minor": 8000,
+    "total_discount_minor": 4000,
+    "subtotal_minor": 12000,
+    "line_discounts": [
+      4000
+    ],
+    "line_finals": [
+      8000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 2000
+      },
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 2000
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHOE",
+        "category_id": "FOOT",
+        "quantity": 6,
+        "unit_price_minor": 2000
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 5,
+        "buy_product_ids": [
+          "SHOE"
+        ],
+        "buy_quantity": 2,
+        "get_product_ids": [
+          "SHOE"
+        ],
+        "get_quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "GC-28",
+    "description": "Stackable FIXED_OFF plus ORDER_THRESHOLD",
+    "greedy_wrong": false,
+    "greedy_saving": 3400,
+    "oracle_saving": 3400,
+    "total_minor": 26600,
+    "total_discount_minor": 3400,
+    "subtotal_minor": 30000,
+    "line_discounts": [
+      3400
+    ],
+    "line_finals": [
+      26600
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "FIXED_OFF",
+        "saving_minor": 2000
+      },
+      {
+        "rule_id": "R001",
+        "rule_type": "ORDER_THRESHOLD",
+        "saving_minor": 1400
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "FRIDGE",
+        "category_id": "APPL",
+        "quantity": 1,
+        "unit_price_minor": 30000
+      }
+    ],
+    "rules": [
+      {
+        "type": "FIXED_OFF",
+        "priority": 5,
+        "product_ids": [
+          "FRIDGE"
+        ],
+        "amount_minor": 2000,
+        "stackable": true
+      },
+      {
+        "type": "ORDER_THRESHOLD",
+        "priority": 3,
+        "threshold_minor": 25000,
+        "percent": 5
+      }
+    ]
+  },
+  {
+    "id": "GC-29",
+    "description": "PERCENT_OFF 100pct item fully free",
+    "greedy_wrong": false,
+    "greedy_saving": 500,
+    "oracle_saving": 500,
+    "total_minor": 0,
+    "total_discount_minor": 500,
+    "subtotal_minor": 500,
+    "line_discounts": [
+      500
+    ],
+    "line_finals": [
+      0
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "GIFT",
+        "category_id": "SPEC",
+        "quantity": 1,
+        "unit_price_minor": 500
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "GIFT"
+        ],
+        "percent": 100
+      }
+    ]
+  },
+  {
+    "id": "GC-30",
+    "description": "Exclusivity group plus stackable other product",
+    "greedy_wrong": false,
+    "greedy_saving": 1700,
+    "oracle_saving": 1700,
+    "total_minor": 3300,
+    "total_discount_minor": 1700,
+    "subtotal_minor": 5000,
+    "line_discounts": [
+      680,
+      1020
+    ],
+    "line_finals": [
+      1320,
+      1980
+    ],
+    "promotions": [
+      {
+        "rule_id": "R001",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 800
+      },
+      {
+        "rule_id": "R002",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 900
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      },
+      {
+        "product_id": "PANTS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 3000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 20,
+        "exclusivity_group": "SHIRT_GRP"
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "SHIRT"
+        ],
+        "percent": 40,
+        "exclusivity_group": "SHIRT_GRP"
+      },
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "product_ids": [
+          "PANTS"
+        ],
+        "percent": 30,
+        "stackable": true
+      }
+    ]
+  },
+  {
+    "id": "GC-31",
+    "description": "PERCENT_OFF category APP 10pct multiline three products",
+    "greedy_wrong": false,
+    "greedy_saving": 500,
+    "oracle_saving": 500,
+    "total_minor": 8500,
+    "total_discount_minor": 500,
+    "subtotal_minor": 9000,
+    "line_discounts": [
+      111,
+      167,
+      222
+    ],
+    "line_finals": [
+      1889,
+      2833,
+      3778
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 200
+      },
+      {
+        "rule_id": "R000",
+        "rule_type": "PERCENT_OFF",
+        "saving_minor": 300
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "SHIRT",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 2000
+      },
+      {
+        "product_id": "PANTS",
+        "category_id": "APP",
+        "quantity": 1,
+        "unit_price_minor": 3000
+      },
+      {
+        "product_id": "SHOES",
+        "category_id": "FOOT",
+        "quantity": 1,
+        "unit_price_minor": 4000
+      }
+    ],
+    "rules": [
+      {
+        "type": "PERCENT_OFF",
+        "priority": 5,
+        "category_ids": [
+          "APP"
+        ],
+        "percent": 10
+      }
+    ]
+  },
+  {
+    "id": "GC-32",
+    "description": "BXGY buy1get1 on 4 gloves two applications",
+    "greedy_wrong": false,
+    "greedy_saving": 1000,
+    "oracle_saving": 1000,
+    "total_minor": 1000,
+    "total_discount_minor": 1000,
+    "subtotal_minor": 2000,
+    "line_discounts": [
+      1000
+    ],
+    "line_finals": [
+      1000
+    ],
+    "promotions": [
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 500
+      },
+      {
+        "rule_id": "R000",
+        "rule_type": "BUY_X_GET_Y",
+        "saving_minor": 500
+      }
+    ],
+    "visit_count": 1,
+    "lines": [
+      {
+        "product_id": "GLOVE",
+        "category_id": "ACC",
+        "quantity": 4,
+        "unit_price_minor": 500
+      }
+    ],
+    "rules": [
+      {
+        "type": "BUY_X_GET_Y",
+        "priority": 5,
+        "buy_product_ids": [
+          "GLOVE"
+        ],
+        "buy_quantity": 1,
+        "get_product_ids": [
+          "GLOVE"
+        ],
+        "get_quantity": 1
+      }
+    ]
+  }
+]

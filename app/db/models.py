@@ -35,8 +35,9 @@ class PromotionRule(Base):
     exclusivity_group: Mapped[str | None] = mapped_column(String(64), nullable=True)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Rule-type-specific fields (product_ids, percent, amount_minor, etc.)
     config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    rule_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1,
+                                               server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False,
         default=_now, server_default=text("now()"),
@@ -60,9 +61,11 @@ class Quote(Base):
     total_minor: Mapped[int] = mapped_column(Integer, nullable=False)
     # Serialized LineAllocation list
     line_allocations: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    # Serialized PromotionTrace list
     promotions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     optimal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    rule_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1,
+                                               server_default=text("1"))
+    cart_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False,
         default=_now, server_default=text("now()"),

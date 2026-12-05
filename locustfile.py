@@ -1,23 +1,28 @@
 """
 Locust load-test file for the Aptos Pricing Engine.
 
-Usage (against a running server):
-    locust -f locustfile.py --headless -u 20 -r 5 --run-time 60s \
-           --host http://localhost:8000
+Usage (against a running nginx on port 80 with 500 seeded rules):
+    # Seed first:  python harness/seed_rules.py --host http://localhost:80
+    locust -f locustfile.py --headless -u 200 -r 20 --run-time 360s \
+           --host http://localhost:80
 
 Scenarios:
   - QuoteUser  — POST /api/v1/quotes  (read-only, no DB write)
   - OrderUser  — POST /api/v1/orders  (commit-mode, writes quote row)
+
+Cart size: 30 lines (per performance requirement).
 """
 from __future__ import annotations
 import random
 from locust import HttpUser, task, between
 
-_PRODUCTS = ["SHIRT", "PANTS", "CAP", "BELT", "SHOES", "JACKET", "SCARF"]
-_CATEGORIES = ["APP", "ACC", "FOOT", "OUT"]
+_PRODUCTS = ["SHIRT", "PANTS", "CAP", "BELT", "SHOES", "JACKET", "BAG",
+             "WATCH", "SCARF", "GLOVE", "COAT", "DRESS", "JEANS", "BOOT",
+             "HAT", "SOCK", "TIE", "SUIT", "SKIRT", "VEST"]
+_CATEGORIES = ["APP", "ACC", "FOOT", "OUT", "FORM"]
 
 
-def _random_lines(n: int = 3) -> list[dict]:
+def _random_lines(n: int = 30) -> list[dict]:
     return [
         {
             "line_id": f"L{i+1}",
@@ -33,7 +38,7 @@ def _random_lines(n: int = 3) -> list[dict]:
 def _quote_payload(customer_id: str) -> dict:
     return {
         "customer_id": customer_id,
-        "lines": _random_lines(random.randint(1, 5)),
+        "lines": _random_lines(30),
     }
 
 

@@ -154,9 +154,11 @@ def _upper_bound(
     if not remaining:
         return 0
     item_bound = sum(c.saving_minor for c in remaining if c.rule_type != "ORDER_THRESHOLD")
-    post_item_subtotal = cart.subtotal_minor - current_item_saving - item_bound
+    # Optimistic: use MAX possible post-item subtotal (no remaining items selected).
+    # Subtracting item_bound would underestimate OT savings and make the bound too tight.
+    max_post_item = max(0, cart.subtotal_minor - current_item_saving)
     threshold_bound = sum(
-        _threshold_saving(c, max(0, post_item_subtotal))
+        _threshold_saving(c, max_post_item)
         for c in remaining
         if c.rule_type == "ORDER_THRESHOLD"
     )
@@ -290,9 +292,15 @@ def branch_and_bound(
 
     def _fast_upper_bound(idx: int, item_saving: int) -> int:
         item_bound = suffix_item_sum[idx]
-        post_item = max(0, cart.subtotal_minor - item_saving - item_bound)
+        # For ORDER_THRESHOLD, the optimistic post-item subtotal is the MAXIMUM
+        # (fewest items discounted from remaining suffix), i.e. cart.subtotal - item_saving.
+        # Using the minimum subtotal (subtracting item_bound) would underestimate OT
+        # savings and cause valid branches to be pruned incorrectly.
+        max_post_item = max(0, cart.subtotal_minor - item_saving)
         threshold_bound = sum(
-            _threshold_saving(c, post_item) for c in ot_in_ordered if c.rule_type == "ORDER_THRESHOLD"
+            _threshold_saving(c, max_post_item)
+            for i, c in enumerate(ordered)
+            if i >= idx and c.rule_type == "ORDER_THRESHOLD"
         )
         return item_bound + threshold_bound
 

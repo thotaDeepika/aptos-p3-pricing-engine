@@ -106,9 +106,13 @@ The optimizer (`app/engine/optimizer.py`) supports three modes:
 | Endpoint | Method | Description |
 |---|---|---|
 | `/api/v1/health` | GET | Liveness probe → `{"status": "ok"}` |
+| `/api/v1/ready` | GET | Readiness probe: DB connection check → 503 if unavailable |
 | `/api/v1/quotes` | POST | Pure pricing (no DB write). Returns `QuoteResponse`. |
+| `/api/v1/quotes` | GET | List stored quotes (paginated, newest-first; `?offset=&limit=`). |
 | `/api/v1/orders` | POST | Commit mode: runs `commit_price_cart()`, stores quote. Returns 201. |
 | `/api/v1/quotes/{id}` | GET | Retrieve stored quote by ID. Returns 404 if not found. |
+| `/api/v1/quotes/{id}/replay` | GET | Re-price stored cart at original `rule_version` (determinism check). |
+| `/api/v1/rules/publish` | POST | Atomically publish a new rule-set version; old versions remain for replay. |
 
 Validation errors return HTTP 422. Empty `lines` or negative `unit_price_minor` → 422.
 
@@ -125,7 +129,13 @@ docker build -t aptos-pricing .
 docker run -e DATABASE_URL=postgresql+psycopg2://... -p 8000:8000 aptos-pricing
 ```
 
-The `migrate` service runs `alembic upgrade head` and must complete before `api` starts (`service_completed_successfully` condition in `docker-compose.yml`).
+The stack runs two API replicas (`api1`, `api2`) behind an nginx reverse proxy. nginx listens on port 80 and round-robins between the two backends. The `migrate` service runs `alembic upgrade head` before either API starts (`service_completed_successfully` condition). nginx waits for both APIs to pass their health checks before accepting traffic.
+
+```bash
+# Verify after startup
+curl http://localhost/api/v1/health    # liveness
+curl http://localhost/api/v1/ready     # DB readiness
+```
 
 ---
 
@@ -166,7 +176,14 @@ python -m pytest tests/benchmark/test_sla.py -v -s
 python tests/benchmark/bench_engine.py
 ```
 
-Test coverage spans: money arithmetic, rule parsing, cart expansion, candidate generation, optimizer (greedy/B&B/brute-force), pricer, ORM models, claim lifecycle, FastAPI endpoints, golden carts (14 fixtures), Hypothesis property tests (800+ examples total).
+```bash
+# Golden cart regression tests (40 cases, 45 tests)
+python -m pytest tests/golden/ -v
+```
+
+Test coverage spans: money arithmetic, rule parsing, cart expansion, candidate generation, optimizer (greedy/B&B/brute-force), pricer, ORM models, claim lifecycle, FastAPI endpoints, golden carts, Hypothesis property tests (800+ examples total).
+
+**Golden pack** (`tests/golden/carts.json`): 40 hand-crafted cases authored for this project, including 8 cases where greedy finds a suboptimal answer and B&B is required. The 3400 vs 4000 and LRM 333/333/334 cases are consistent with the Aptos worked examples but the JSON fixture set is original work, not taken from the Aptos repository.
 
 ---
 
